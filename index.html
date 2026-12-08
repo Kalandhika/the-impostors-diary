@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Impostor's Diary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=Homemade+Apple&family=Reenie+Beanie&family=Special+Elite&family=Pinyon+Script&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hushed, Victorian, dread that creeps rather than shouts
+   IDEA: a leather diary lying open in a dead house — every surface is paper, ink, candle and dark
+   PICTURE: the lit mansion itself, carved out of black by a flashlight cone
+   COLOUR and TYPE: soot black, candle amber #c9a46a, old paper #e9dcc0, dried blood #6e0a0a; Cinzel + IM Fell, five handwriting fonts
+   LAYOUT: a 960x600 stage scaled to the window, every overlay inside it */
+:root{--paper:#e9dcc0;--ink:#2a1d14;--gold:#c9a46a;--blood:#6e0a0a;--soot:#050307}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--soot);color:#d8ccb4;font-family:"IM Fell English",Georgia,serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#120b10 0%,#030204 70%)}
+#stage{position:relative;width:960px;height:600px;flex:none;overflow:hidden;background:#000;box-shadow:0 0 120px #000;transform-origin:center center}
+#game{position:absolute;inset:0;width:960px;height:600px;display:block;cursor:crosshair}
+.hidden{display:none!important}
+button{font-family:inherit}
+@keyframes blink{50%{opacity:.25}}
+@keyframes flick{0%,100%{opacity:1}8%{opacity:.82}10%{opacity:1}52%{opacity:.9}54%{opacity:.6}56%{opacity:1}}
+@keyframes drift{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+@keyframes glitch{0%{transform:translate(0,0)}25%{transform:translate(1px,-1px) skewX(8deg)}50%{transform:translate(-1px,1px)}75%{opacity:.4}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{box-shadow:0 0 18px rgba(201,164,106,.7)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;left:20px;top:16px;pointer-events:none;text-shadow:0 1px 4px #000,0 0 12px #000}
+#hud .ch{font-family:Cinzel,serif;letter-spacing:3px;color:var(--gold);font-size:13px}
+#hud .obj{font-style:italic;color:#eadfc8;font-size:16px;margin-top:4px;max-width:560px}
+#hud .lies{font-family:Cinzel,serif;font-size:11px;color:#b23a3a;letter-spacing:2px;margin-top:6px}
+#comp{position:absolute;right:20px;top:18px;width:160px;pointer-events:none;text-align:right;font-family:Cinzel,serif;font-size:10px;letter-spacing:3px;color:#9a8a70}
+#comp .bar{height:3px;background:rgba(255,255,255,.08);margin-top:6px}
+#comp .fill{height:100%;width:100%;background:linear-gradient(90deg,#6e0a0a,#c9a46a);transition:width .5s}
+#roomname{position:absolute;top:84px;left:0;width:100%;text-align:center;font-family:Cinzel,serif;letter-spacing:9px;font-size:22px;color:#d8c094;opacity:0;transition:opacity 1.4s;pointer-events:none;text-shadow:0 0 24px #000,0 0 6px #000}
+#prompt{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);padding:7px 16px;background:rgba(10,6,8,.78);border:1px solid rgba(201,164,106,.35);color:#eadfc8;font-size:15px;letter-spacing:.5px;white-space:nowrap;pointer-events:none}
+#prompt b{color:var(--gold);font-family:Cinzel,serif;border:1px solid #6b5533;padding:0 6px;margin-right:8px;font-size:12px}
+#keys{position:absolute;right:20px;bottom:14px;font-size:12px;color:#7d6c54;letter-spacing:1px;pointer-events:none;text-shadow:0 0 6px #000}
+#diaryBtn{position:absolute;left:18px;bottom:16px;width:54px;height:66px;border:none;cursor:pointer;border-radius:3px 6px 6px 3px;background:linear-gradient(90deg,#24130b 0 7px,#4a2a18 7px 9px,#5b3520 9px);box-shadow:0 6px 18px #000,inset 0 0 0 2px #2a170e;color:var(--gold);font-family:Cinzel,serif;font-size:9px;letter-spacing:1px;padding-top:34px}
+#diaryBtn::before{content:'';position:absolute;left:18px;top:12px;width:24px;height:16px;border:1px solid rgba(201,164,106,.6);border-radius:2px}
+#diaryBtn.new{animation:pulse 1.6s infinite}
+
+/* ---------- Textbox ---------- */
+#textbox{position:absolute;left:90px;right:90px;bottom:24px;min-height:100px;padding:18px 26px 22px;background:linear-gradient(180deg,rgba(20,13,15,.93),rgba(8,5,7,.97));border:1px solid rgba(201,164,106,.4);box-shadow:0 10px 40px #000,inset 0 0 30px rgba(0,0,0,.6);font-size:18px;line-height:1.55;color:#eadfc8;cursor:pointer}
+#textbox::before{content:'';position:absolute;inset:4px;border:1px solid rgba(201,164,106,.12);pointer-events:none}
+#tbwho{font-family:Cinzel,serif;font-size:11px;letter-spacing:3px;color:var(--gold);margin-bottom:4px}
+#textbox .more{position:absolute;right:16px;bottom:8px;font-size:11px;color:#8d7a5a;animation:blink 1.2s infinite;font-family:Cinzel,serif;letter-spacing:2px}
+
+/* ---------- Whisper (unprompted diary ink) ---------- */
+#whisper{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);width:620px;text-align:center;font-size:21px;line-height:1.5;opacity:0;transition:opacity 1.1s;pointer-events:none;padding:22px 50px;background:radial-gradient(ellipse at center,rgba(233,220,192,.95) 0%,rgba(225,208,175,.85) 45%,rgba(225,208,175,0) 72%)}
+
+/* ---------- Handwritings ---------- */
+.h-clara{font-family:"Homemade Apple","Segoe Script","Lucida Handwriting",cursive;color:#1e2a48;font-size:15px;line-height:30px}
+.h-edward{font-family:"Libre Baskerville","Book Antiqua",Georgia,serif;font-weight:700;color:#3b2414;font-size:15px;letter-spacing:.3px}
+.h-eleanor{font-family:"Pinyon Script","Monotype Corsiva",cursive;color:#5a2e18;font-size:24px}
+.h-adrian{font-family:"Reenie Beanie","Comic Sans MS",cursive;color:#4d4d4d;font-size:25px}
+.h-entity{font-family:"Special Elite","Courier New",monospace;color:#6e0a0a;font-size:16px;letter-spacing:1px;text-shadow:0 0 2px rgba(110,10,10,.5)}
+.h-you{font-family:"IM Fell English",Georgia,serif;font-style:italic;color:#7b6448;font-size:14px}
+.w{display:inline-block;white-space:nowrap}
+.c{display:inline-block;opacity:0;filter:blur(2px);transition:opacity .3s,filter .3s;transform-origin:50% 80%}
+.c.on{opacity:1;filter:none}
+.h-entity .c.g.on{animation:glitch 1.3s infinite steps(2)}
+
+/* ---------- Diary ---------- */
+#diary{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.9));display:flex;align-items:center;justify-content:center;flex-direction:column;animation:rise .35s ease-out}
+.book{position:relative;width:880px;height:540px;display:flex;padding:16px;background:radial-gradient(ellipse at 30% 20%,#5b3520,#3b2216 60%,#24130b);border-radius:10px;box-shadow:0 30px 90px #000,inset 0 0 0 3px #2a170e,inset 0 0 0 7px #5a3a24}
+.book::before{content:'';position:absolute;inset:8px;border:1px dashed rgba(201,164,106,.35);border-radius:8px;pointer-events:none}
+.page{flex:1;position:relative;padding:26px 28px 18px;color:var(--ink);min-width:0;
+ background:radial-gradient(circle at 80% 85%,rgba(120,80,30,.18),transparent 22%),radial-gradient(circle at 15% 12%,rgba(120,80,30,.12),transparent 18%),repeating-linear-gradient(transparent 0 29px,rgba(90,70,50,.13) 29px 30px),linear-gradient(90deg,#d6c49e,#efe3c8 22%,#e8d7b4)}
+.page.left{border-radius:4px 0 0 4px;box-shadow:inset -22px 0 34px -12px rgba(60,35,15,.6)}
+.page.right{border-radius:0 4px 4px 0;box-shadow:inset 22px 0 34px -12px rgba(60,35,15,.6);display:flex;flex-direction:column;background:radial-gradient(circle at 20% 90%,rgba(120,80,30,.15),transparent 25%),repeating-linear-gradient(transparent 0 29px,rgba(90,70,50,.13) 29px 30px),linear-gradient(270deg,#d6c49e,#efe3c8 22%,#e8d7b4)}
+.spine{width:6px;background:linear-gradient(90deg,#2a170e,#5a3a24,#2a170e)}
+.pagehead{font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;color:#8a6a3a;text-align:center;margin-bottom:6px}
+#dlog{position:absolute;top:50px;bottom:18px;left:28px;right:22px;overflow-y:auto;line-height:30px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#a08560 transparent}
+#dlog .e{margin-bottom:6px}
+#dlog .e.wh::before{content:'unbidden · ';font-family:"IM Fell English";font-size:11px;color:#a08560;font-style:italic}
+#dwrite{min-height:150px;max-height:196px;overflow-y:auto;line-height:30px;cursor:pointer;scrollbar-width:thin}
+#dwrite .entry{margin-bottom:4px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid rgba(90,60,30,.4);margin-top:8px;flex:none}
+.tabs button{background:none;border:none;font-family:Cinzel,serif;letter-spacing:1.5px;color:#7a5f40;padding:6px 9px;cursor:pointer;font-size:11px}
+.tabs button.on{color:var(--ink);border-bottom:2px solid var(--blood)}
+#dpanel{flex:1;overflow-y:auto;padding-top:8px;font-size:15px;scrollbar-width:thin;min-height:0}
+.q{display:block;width:100%;text-align:left;background:none;border:none;font-style:italic;font-size:16px;color:#3b2a1a;padding:5px 2px;cursor:pointer;line-height:1.3}
+.q::before{content:'❧ ';color:#8a6a3a;font-style:normal}
+.q:hover:not(:disabled){color:var(--blood)}
+.q:disabled{opacity:.35;cursor:default}
+.q.asked{color:#7d6a52}
+.q.hint::after{content:'  · hint';font-size:12px;color:#a0783a;font-style:normal}
+.empty{font-style:italic;color:#8a7458;padding:8px 2px}
+.claim{padding:6px 2px;border-bottom:1px dotted rgba(90,60,30,.3);font-size:15px;line-height:1.35}
+.claim .st{display:block;font-family:Cinzel,serif;font-size:9px;letter-spacing:2px;color:#8a6a3a;margin-top:2px}
+.claim.dis .tx{text-decoration:line-through;text-decoration-color:var(--blood);color:#7d6a52}
+.claim.dis .st{color:var(--blood)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cols h4{margin:0 0 4px;font-family:Cinzel,serif;font-size:10px;letter-spacing:2px;color:#8a6a3a;font-weight:500}
+.chip{display:block;width:100%;text-align:left;margin-bottom:4px;padding:5px 7px;background:rgba(255,255,255,.18);border:1px solid rgba(90,60,30,.25);color:#3b2a1a;font-size:13px;cursor:pointer;line-height:1.25}
+.chip.sel{background:rgba(110,10,10,.12);border-color:var(--blood);color:var(--blood)}
+.chip:disabled{opacity:.35;cursor:default}
+.go{margin-top:8px;width:100%;padding:8px;background:var(--blood);color:#f2e6cc;border:none;font-family:Cinzel,serif;letter-spacing:3px;font-size:12px;cursor:pointer}
+.go:disabled{background:#8a7458;opacity:.5;cursor:default}
+.note{font-size:12px;font-style:italic;color:#8a6a3a;margin-top:6px}
+.dclose{margin-top:12px;font-family:Cinzel,serif;font-size:11px;letter-spacing:3px;color:#8d7a5a}
+
+/* ---------- Paper document ---------- */
+#doc{position:absolute;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;animation:rise .3s ease-out}
+.paper{position:relative;width:540px;max-height:520px;overflow-y:auto;padding:34px 42px 26px;color:#2a1d14;background:radial-gradient(circle at 85% 10%,rgba(120,80,30,.22),transparent 25%),radial-gradient(circle at 10% 90%,rgba(90,50,20,.18),transparent 30%),linear-gradient(180deg,#efe3c8,#e2d0aa);box-shadow:0 20px 60px #000,inset 0 0 50px rgba(110,70,30,.35);transform:rotate(-.6deg);cursor:pointer}
+.paper h3{margin:0 0 14px;font-family:Cinzel,serif;font-size:14px;letter-spacing:3px;color:#5a3a1a;font-weight:700}
+.paper .body{white-space:pre-wrap;font-size:17px;line-height:1.55}
+.paper .foot{margin-top:18px;font-family:Cinzel,serif;font-size:10px;letter-spacing:3px;color:var(--blood);text-align:center}
+.paper .x{margin-top:10px;font-size:11px;color:#8a7458;text-align:center;font-style:italic}
+
+/* ---------- Puzzle panels ---------- */
+#puzzle{position:absolute;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;animation:rise .3s ease-out}
+.pz{position:relative;min-width:420px;max-width:640px;padding:26px 30px 22px;background:radial-gradient(ellipse at 50% 0%,#3a2418,#1a0f0b 80%);border:1px solid rgba(201,164,106,.35);box-shadow:0 20px 70px #000,inset 0 0 40px rgba(0,0,0,.7);text-align:center}
+.pz h3{margin:0 0 4px;font-family:Cinzel,serif;letter-spacing:4px;color:var(--gold);font-size:16px}
+.pz .sub{font-style:italic;color:#bba98a;font-size:15px;margin-bottom:16px}
+.pz .esc{margin-top:14px;font-size:11px;color:#7d6c54;font-family:Cinzel,serif;letter-spacing:2px}
+.pz .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{padding:10px 16px;min-width:44px;min-height:44px;background:linear-gradient(180deg,#3a2a1c,#22160e);border:1px solid #6b5533;color:#eadfc8;font-size:16px;cursor:pointer}
+.btn:hover{border-color:var(--gold);color:#fff}
+.btn:focus-visible{outline:2px solid var(--gold)}
+.lcd{font-family:"Special Elite",monospace;font-size:34px;letter-spacing:12px;color:#e8c98a;background:#0c0806;border:1px solid #4a3422;padding:8px 0 8px 12px;margin:0 auto 14px;width:230px;text-shadow:0 0 10px rgba(232,201,138,.5)}
+.lcd.bad{color:#d33;animation:glitch .3s 2}
+.keys{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center}
+.spines{display:flex;gap:12px;justify-content:center;align-items:flex-end;height:200px;margin:10px 0}
+.spinebk{width:62px;cursor:pointer;border:none;border-radius:3px 3px 0 0;box-shadow:inset -6px 0 10px rgba(0,0,0,.4),inset 4px 0 6px rgba(255,255,255,.1),0 6px 10px #000;color:#e8d3a0;font-family:Cinzel,serif;font-size:11px;letter-spacing:1px;writing-mode:vertical-rl;padding:12px 0;transition:transform .2s}
+.spinebk:hover{transform:translateY(-8px)}
+.spinebk.pulled{transform:translateY(-22px);filter:brightness(1.3)}
+.mbox{display:flex;gap:10px;justify-content:center;margin:16px 0}
+.mkey{width:70px;height:96px;border:1px solid #8a6a3a;background:linear-gradient(180deg,#f0e4c8,#c9b48a);color:#3a2414;cursor:pointer;font-size:30px;border-radius:0 0 6px 6px;box-shadow:0 6px 0 #5a3a20,0 10px 16px #000;transition:transform .1s}
+.mkey small{display:block;font-family:Cinzel,serif;font-size:9px;letter-spacing:1px}
+.mkey:active,.mkey.hit{transform:translateY(4px);box-shadow:0 2px 0 #5a3a20,0 4px 8px #000}
+.dots{height:14px;margin-bottom:6px}
+.dots i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px;background:#3a2a1c;border:1px solid #6b5533}
+.dots i.on{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.final .opt{display:block;width:100%;margin:8px 0;padding:12px 16px;text-align:left;background:rgba(233,220,192,.06);border:1px solid rgba(201,164,106,.3);color:#eadfc8;font-size:17px;cursor:pointer}
+.final .opt:hover:not(:disabled){background:rgba(110,10,10,.35);border-color:#b23a3a}
+.final .opt:disabled{opacity:.35;cursor:default;font-style:italic}
+.final .opt small{display:block;font-size:12px;color:#a8977a;font-style:italic;margin-top:2px}
+
+/* ---------- Title / cards / endings / menus ---------- */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#title{background:radial-gradient(ellipse at 50% 120%,rgba(110,10,10,.35),transparent 55%),linear-gradient(180deg,rgba(3,2,4,.55),rgba(3,2,4,.2) 40%,rgba(3,2,4,.85))}
+#title .fog{position:absolute;inset:-10%;pointer-events:none;background:radial-gradient(ellipse at 20% 70%,rgba(160,150,170,.10),transparent 40%),radial-gradient(ellipse at 80% 60%,rgba(160,150,170,.08),transparent 45%);animation:drift 14s ease-in-out infinite alternate}
+#title h1{position:relative;margin:0;font-family:Cinzel,serif;font-weight:700;font-size:58px;letter-spacing:6px;color:#e7d5b0;line-height:1.05;text-shadow:0 0 30px rgba(110,10,10,.9),0 0 4px #000;animation:flick 6s infinite}
+#title h1 span{display:block;font-size:20px;letter-spacing:14px;color:var(--gold);margin-bottom:10px;font-weight:500}
+#title .epi{position:relative;font-family:"Special Elite",monospace;color:#b9a27a;font-size:15px;margin:20px 0 34px;letter-spacing:1px}
+.menu{position:relative;display:flex;flex-direction:column;gap:6px;align-items:center}
+.menu button{background:none;border:none;color:#d8ccb4;font-size:21px;font-style:italic;cursor:pointer;padding:6px 20px;min-height:44px;letter-spacing:.5px}
+.menu button:hover,.menu button:focus-visible{color:#fff;text-shadow:0 0 14px rgba(201,164,106,.8);outline:none}
+.menu button::before{content:'';display:inline-block;width:0;transition:width .2s}
+#title .ends{position:absolute;bottom:18px;font-family:Cinzel,serif;font-size:10px;letter-spacing:3px;color:#7d6c54}
+#title .sound{position:absolute;bottom:38px;font-size:12px;color:#6d5d48;font-style:italic}
+#card{background:#000}
+#card .num{font-family:Cinzel,serif;color:var(--gold);letter-spacing:10px;font-size:16px;opacity:0;animation:rise 1.2s .2s forwards}
+#card .nm{font-family:Cinzel,serif;color:#eadfc8;font-size:46px;letter-spacing:4px;margin-top:10px;opacity:0;animation:rise 1.4s .7s forwards;text-shadow:0 0 30px rgba(110,10,10,.8)}
+#card .qt{font-style:italic;color:#a8977a;font-size:17px;margin-top:18px;max-width:560px;opacity:0;animation:rise 1.4s 1.3s forwards}
+#panel{background:rgba(0,0,0,.86)}
+.box{width:600px;max-height:540px;overflow-y:auto;padding:28px 36px;background:linear-gradient(180deg,#1a1012,#0b0709);border:1px solid rgba(201,164,106,.3);text-align:left;box-shadow:0 20px 70px #000}
+.box h2{margin:0 0 14px;font-family:Cinzel,serif;letter-spacing:5px;color:var(--gold);font-size:18px;text-align:center}
+.box p,.box li{font-size:16px;line-height:1.55;color:#d8ccb4}
+.box ul{padding-left:20px;margin:8px 0}
+.box kbd{font-family:Cinzel,serif;font-size:11px;color:var(--gold);border:1px solid #6b5533;padding:1px 6px}
+.box label{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(201,164,106,.12);font-size:16px}
+.box input[type=range]{width:200px;accent-color:#b23a3a}
+.box input[type=checkbox]{width:20px;height:20px;accent-color:#b23a3a}
+.box .center{text-align:center;margin-top:14px}
+.box .lvl{font-family:Cinzel,serif;color:#e7d5b0;letter-spacing:2px}
+.nameIn{font-family:"Homemade Apple",cursive;font-size:22px;padding:10px 14px;width:340px;background:#efe3c8;color:#1e2a48;border:none;border-bottom:2px solid #6b5533;text-align:center;outline:none;margin:12px 0 18px}
+#ending{background:#000;overflow-y:auto;justify-content:flex-start;padding:46px 0 30px}
+#ending .en{font-family:Cinzel,serif;letter-spacing:8px;color:#8a6a3a;font-size:12px}
+#ending h2{font-family:Cinzel,serif;font-size:44px;color:#eadfc8;margin:6px 0 22px;letter-spacing:4px;font-weight:700;text-shadow:0 0 30px rgba(110,10,10,.8)}
+#ending p{max-width:640px;font-size:18px;line-height:1.6;color:#d8ccb4;margin:0 0 14px;opacity:0;animation:rise 1.6s forwards}
+#ending .stats{margin-top:12px;font-family:Cinzel,serif;font-size:11px;letter-spacing:2px;color:#7d6c54;line-height:2;opacity:0;animation:rise 1.5s forwards}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+<canvas id="game" width="960" height="600" aria-label="The mansion"></canvas>
+
+<div id="hud" class="hidden"><div class="ch" id="hudCh"></div><div class="obj" id="hudObj"></div><div class="lies" id="hudLies"></div></div>
+<div id="comp" class="hidden">COMPOSURE<div class="bar"><div class="fill" id="compFill"></div></div></div>
+<div id="roomname"></div>
+<div id="prompt" class="hidden"></div>
+<div id="keys" class="hidden">WASD move · Mouse aim light · E examine · Q diary · Shift hurry · Esc pause</div>
+<button id="diaryBtn" class="hidden" title="Open the diary (Q)">DIARY</button>
+<div id="whisper"></div>
+<div id="textbox" class="hidden"><div id="tbwho"></div><div id="tbtext"></div><div class="more">E ▸</div></div>
+
+<div id="diary" class="hidden">
+ <div class="book">
+  <div class="page left"><div class="pagehead">— WHAT HAS BEEN WRITTEN —</div><div id="dlog"></div></div>
+  <div class="spine"></div>
+  <div class="page right">
+   <div id="dwrite" title="Click to let the ink finish"></div>
+   <div class="tabs" id="dtabs"><button data-tab="ask" class="on">Ask</button><button data-tab="claims">Its claims</button><button data-tab="evidence">Evidence</button><button data-tab="confront">Confront</button></div>
+   <div id="dpanel"></div>
+  </div>
+ </div>
+ <div class="dclose">Q · ESC — CLOSE THE DIARY</div>
+</div>
+
+<div id="doc" class="hidden"><div class="paper" id="paper"><h3 id="docT"></h3><div class="body" id="docB"></div><div class="foot" id="docF"></div><div class="x">click or press E to set it down</div></div></div>
+<div id="puzzle" class="hidden"></div>
+<div id="card" class="screen hidden"><div class="num" id="cardN"></div><div class="nm" id="cardT"></div><div class="qt" id="cardQ"></div></div>
+
+<div id="title" class="screen">
+ <div class="fog"></div>
+ <h1><span>THE</span>IMPOSTOR'S<br>DIARY</h1>
+ <div class="epi">Find the diary. Do not believe everything it tells you.</div>
+ <div class="menu">
+  <button id="bNew">Enter the house</button>
+  <button id="bCont" class="hidden">Continue</button>
+  <button id="bHow">How to play</button>
+  <button id="bSet">Settings</button>
+ </div>
+ <div class="sound">Best with headphones, in the dark.</div>
+ <div class="ends" id="endsFound"></div>
+</div>
+
+<div id="panel" class="screen hidden"><div class="box" id="panelBox"></div></div>
+<div id="ending" class="screen hidden"></div>
+<div id="fade"></div>
+</div></div>
+
+<script>
+{
+'use strict';
+/* =====================================================================
+   0. CONSTANTS, HELPERS, STORAGE
+   ===================================================================== */
+const W=960,H=600,T=32,MW=44,MH=32,SR=2;               // screen, tile, map size, static-map resolution
+const $=s=>document.querySelector(s);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const SAVE_KEY='impostorsDiary.save.v1',END_KEY='impostorsDiary.endings.v1',SET_KEY='impostorsDiary.settings.v1';
+const SET=Object.assign({vol:.8,reduceScares:false,textSpeed:1},store.get(SET_KEY)||{});
+const LEVELS=['Gentle','Watchful','Merciless'];
+const ROMAN=['','I','II','III','IV','V'];
+const CHAPTERS=[null,
+ {t:'The Letter',q:'“Something important has been left inside.”'},
+ {t:'Helpful Ink',q:'It is so very eager to help.'},
+ {t:'Borrowed Memories',q:'Isn’t it strange, how much of a person you can learn by copying them?'},
+ {t:'The Witness',q:'It remembers a night that nobody survived to remember.'},
+ {t:'The Final Entry',q:'There is one page left. It has been saving it for you.'}];
+
+/* =====================================================================
+   1. MAP: rooms, walls, doors, furniture, lights
+   ===================================================================== */
+const ROOMS={
+ clara:{name:"Clara's Room",x1:1,y1:1,x2:14,y2:7,floor:'carpet',fc:'#6b3f46',wall:'#5a3640',pat:'#76505c'},
+ attic:{name:'The Attic',x1:16,y1:1,x2:27,y2:7,floor:'boards',wall:'#3a2f25',pat:'planks'},
+ cellar:{name:'The Cellar',x1:29,y1:1,x2:42,y2:7,floor:'stone',wall:'#3b2420',pat:'brick'},
+ library:{name:'The Library',x1:1,y1:9,x2:14,y2:16,floor:'wood',wall:'#3a2a1c',pat:'#4c3824'},
+ nursery:{name:'The Nursery',x1:16,y1:9,x2:27,y2:16,floor:'carpet',fc:'#3c5068',wall:'#34465a',pat:'#46597a'},
+ master:{name:'Master Bedroom',x1:29,y1:9,x2:42,y2:16,floor:'carpet',fc:'#5a2232',wall:'#3d2436',pat:'#52324a'},
+ hall:{name:'The Hallway',x1:1,y1:18,x2:42,y2:20,floor:'runner',wall:'#33301f',pat:'#44402a'},
+ dining:{name:'Dining Room',x1:1,y1:22,x2:14,y2:30,floor:'parquet',wall:'#4a1a1c',pat:'#5e2629'},
+ foyer:{name:'The Foyer',x1:16,y1:22,x2:27,y2:30,floor:'checker',wall:'#24332a',pat:'#334739'},
+ study:{name:'The Study',x1:29,y1:22,x2:42,y2:30,floor:'wood',wall:'#1d2438',pat:'#2a3450'}};
+const grid=[];for(let y=0;y<MH;y++){grid.push(new Array(MW).fill(1))}
+for(const k in ROOMS){const r=ROOMS[k];for(let y=r.y1;y<=r.y2;y++)for(let x=r.x1;x<=r.x2;x++)grid[y][x]=0}
+function roomAt(tx,ty){for(const k in ROOMS){const r=ROOMS[k];if(tx>=r.x1&&tx<=r.x2&&ty>=r.y1&&ty<=r.y2)return k}return null}
+
+const DOORS=[
+ {id:'d_dining',x:7,y:21,open:true},{id:'d_foyer1',x:21,y:21,open:true},{id:'d_foyer2',x:22,y:21,open:true},
+ {id:'d_df',x:15,y:26,open:true,vert:true},
+ {id:'d_study',x:35,y:21,label:'Study door',locked:'A heavy oak door. Locked. The keyhole is ringed with fine scratches, as if someone tried to open it from the inside.'},
+ {id:'d_library',x:7,y:17,label:'Library door',locked:'Locked. Through the keyhole: shelves, and a small flame that is somehow still burning.'},
+ {id:'d_nursery',x:21,y:17,label:'Nursery door',locked:'A brass four-digit lock. A child has scratched a heart beside it.'},
+ {id:'d_master',x:35,y:17,label:'Master bedroom door',locked:'Locked. A brass plate reads  E. & E. A.'},
+ {id:'d_passage',x:7,y:8,label:'Strange bookcase',shelf:true},
+ {id:'d_attic',x:21,y:8,label:'Attic stairs',locked:'A narrow door to the attic stairs. Something heavy is resting against the other side. It breathes.'},
+ {id:'d_cellar',x:35,y:8,label:'Cellar door',locked:'The cellar door has no handle on this side — only a brass plate engraved with a clock face.'},
+ {id:'d_front',x:21,y:31,label:'Front door',front:true},{id:'d_front2',x:22,y:31,label:'Front door',front:true}];
+DOORS.forEach(d=>grid[d.y][d.x]=2);
+const doorAt={};DOORS.forEach(d=>doorAt[d.x+','+d.y]=d);
+
+/* Furniture: kind, x, y, w, h (tiles), options. wall:true = hung on a wall face. solid defaults to true unless rug/floor items. */
+const FURN=[];
+function F(kind,x,y,w=1,h=1,o={}){FURN.push(Object.assign({kind,x,y,w,h},o))}
+// Foyer
+F('rug',18,24,8,5,{c:'#4a1c22',solid:false});F('lectern',17,23,1,1,{id:'guestbook'});F('portrait',24,21,2,1,{wall:true,id:'portrait'});
+F('coatrack',27,29,1,1,{id:'coatrack'});F('plant',16,29);F('plant',27,23,1,1,{id:'plant'});
+// Dining
+F('sideboard',2,22,4,1,{id:'sideboard'});F('fireplace',7,22,3,1,{lit:true,id:'dfire'});F('cabinet',11,22,3,1,{id:'cabinet'});
+F('dtable',4,25,7,2,{id:'dtable'});[5,7,9].forEach(x=>{F('chair',x,24,1,1,{dir:'down'});F('chair',x,27,1,1,{dir:'up'})});F('chair',3,25,1,1,{dir:'right'});F('chair',11,26,1,1,{dir:'left'});F('plant',1,30);
+// Study
+F('rug',33,24,6,5,{c:'#2a2a4a',solid:false});F('bookshelf',38,22,5,1);F('fireplace',30,22,3,1,{lit:false,id:'sfire'});F('desk',34,25,4,2,{id:'sdesk'});
+F('chair',35,27,1,1,{dir:'up'});F('armchair',40,28,1,1,{c:'#3a2a4a'});F('globe',30,29,1,1,{id:'globe'});
+// Hall
+F('sidetable',12,18);F('sidetable',30,18);F('painting',13,17,1,1,{wall:true,id:'paint1'});F('painting',3,17,1,1,{wall:true});F('painting',26,17,1,1,{wall:true});F('painting',39,17,1,1,{wall:true});
+F('gclock',41,18,1,1,{id:'hallclock'});
+// Library
+F('rug',5,11,5,4,{c:'#3a2418',solid:false});F('bookshelf',1,9,6,1);F('bookshelf',8,9,7,1);F('bookshelf',10,12,4,1);
+F('desk',3,12,2,1,{id:'enote'});F('chair',3,13,1,1,{dir:'up'});F('lectern',12,15,1,1,{id:'register'});F('armchair',7,15,1,1,{c:'#4a2a1a'});
+// Clara's room
+F('rug',4,3,5,3,{c:'#7a5a3a',solid:false});F('bed',2,1,2,3,{c:'#a06a74'});F('mirror',10,1,1,1,{id:'mirror'});F('calendar',6,0,1,1,{wall:true,id:'calendar'});
+F('desk',12,5,2,1,{id:'drawing'});F('dollhouse',6,6,2,1,{id:'dollhouse'});F('wardrobe',13,1,2,1,{id:'cwardrobe'});F('bedrug',4,1,1,1,{solid:false});
+// Nursery
+F('rug',19,12,5,3,{c:'#5c7a8a',solid:false});F('crib',17,10,2,2,{id:'crib'});F('rocking',24,11,1,1,{id:'horse'});F('chest',26,15,1,1,{id:'toychest'});
+F('mtable',21,13,1,1,{id:'musicbox'});F('sheet',24,8,1,1,{wall:true,id:'lullaby'});F('blocks',18,15,1,1,{solid:false});
+// Master
+F('rug',33,12,6,3,{c:'#3a1220',solid:false});F('bed',37,9,3,3,{c:'#6a2a3a',big:true,id:'mbed'});F('nightstand',40,9,1,1,{id:'watch'});F('nightstand',36,9);
+F('vanity',30,9,2,1,{id:'eletter'});F('gclock',33,9,1,1,{id:'mclock'});F('wardrobe',41,14,2,2,{id:'mwardrobe'});
+// Cellar
+F('winerack',30,1,4,1,{id:'winerack'});F('winerack',38,1,4,1);F('barrel',41,4,1,1,{id:'barrel'});F('barrel',41,5);F('barrel',29,6);F('barrel',30,6);
+F('crate',36,4,1,1,{id:'ledger'});F('alcove',34,0,1,1,{wall:true,id:'alcove'});
+// Attic
+F('window',21,0,2,1,{wall:true,id:'window'});F('trunk',17,1,1,1,{id:'trunk1'});F('trunk',26,1,1,1,{id:'trunk2'});F('trunk',16,6);
+F('dressform',19,1,1,1,{id:'dressform'});F('wdesk',21,3,2,1,{id:'finaldesk'});F('floorboard',25,5,1,1,{solid:false,id:'floorboard'});
+
+const NONSOLID={rug:1,bedrug:1,blocks:1,floorboard:1};
+const solidF=[];for(let y=0;y<MH;y++)solidF.push(new Array(MW).fill(false));
+FURN.forEach(f=>{if(f.wall||f.solid===false||NONSOLID[f.kind])return;for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++)solidF[y][x]=true});
+
+const LIGHTS=[
+ {x:17.5,y:23.4,r:110,c:'255,180,100',room:'foyer'},{x:8.5,y:22.9,r:180,c:'255,110,50',room:'dining',fire:1},{x:7.5,y:25.9,r:120,c:'255,180,100',room:'dining'},
+ {x:36.6,y:25.4,r:120,c:'255,180,100',room:'study'},{x:12.5,y:18.5,r:105,c:'255,170,90',room:'hall'},{x:30.5,y:18.5,r:105,c:'255,170,90',room:'hall'},
+ {x:4.2,y:12.4,r:115,c:'255,180,100',room:'library'},{x:4.6,y:1.6,r:90,c:'255,190,140',room:'clara'},{x:25.4,y:15.4,r:110,c:'150,180,255',room:'nursery'},
+ {x:36.5,y:9.6,r:100,c:'255,170,110',room:'master'},{x:36.5,y:4.4,r:110,c:'255,140,60',room:'cellar'},{x:22,y:1.1,r:170,c:'140,165,235',room:'attic',moon:1},{x:22.3,y:3.3,r:95,c:'255,180,100',room:'attic'}];
+
+/* =====================================================================
+   2. STORY DATA: labels, examine texts, evidence, claims, questions
+   ===================================================================== */
+const LABELS={guestbook:'Guest book',portrait:'Family portrait',coatrack:'Coat rack',plant:'Dead fern',sideboard:'Sideboard',dfire:'Fireplace',cabinet:'China cabinet',dtable:'Dining table',
+ sfire:'Cold fireplace',sdesk:'Writing desk',globe:'Globe',paint1:'Portrait',hallclock:'Hall clock',enote:'Reading desk',register:'Lectern',mirror:'Mirror',calendar:'Calendar',drawing:'Desk',
+ dollhouse:'Dollhouse',cwardrobe:'Wardrobe',crib:'Crib',horse:'Rocking horse',toychest:'Toy chest',musicbox:'Music box',lullaby:'Framed sheet music',mbed:'Bed',watch:'Nightstand',
+ eletter:'Vanity',mclock:'Grandfather clock',mwardrobe:'Wardrobe',winerack:'Wine rack',barrel:'Barrel',ledger:'Crate',alcove:'Hollow in the wall',window:'Round window',
+ trunk1:'Trunk',trunk2:'Trunk',dressform:'Dress form',finaldesk:'Writing desk',floorboard:'Loose floorboard'};
+
+const EVIDENCE={
+ portrait:{name:'Family Portrait, 1984',text:"Oil on canvas. Edward stands, one hand on Eleanor's shoulder. Eleanor sits with the baby, Adrian, in her arms. Clara, about three, clutches a small leather book against her chest.\n\nScratched into the gilt of the frame, in a child's capitals:\n\nWHICH ONE IS IT WEARING TODAY"},
+ register:{name:'Parish Register',text:"St. Aldhelm's Parish — Register of Baptisms.\n\n“Clara Margaret Ashbourne, born the 14th of March 1981, to Edward and Eleanor Ashbourne of Ashbourne House.”\n\n“Adrian Edward Ashbourne, born the 12th of September 1983.”"},
+ hospital:{name:"Adrian's Hospital Note",text:"County Infirmary — Casualty Dept.  3 August 1990\nPatient: ADRIAN ASHBOURNE, age 6\n\nFell from tree (oak) by the lake. 4cm laceration above LEFT eye. Six stitches. Mother very distressed.\n\nFolded inside, in wax crayon:\n“my scar. MINE.”"},
+ watch:{name:"Edward's Pocket Watch",text:"A silver pocket watch, its glass cracked in a star. The hands have stopped at 11:40.\n\nEngraved inside the lid: “E.A. — so you are never late for anything that matters.”\n\nA police tag on the chain: “Recovered at scene, 2/11/1991. Stoppage consistent with every clock in the house: 11:40 p.m.”"},
+ letter:{name:"Eleanor's Letter",text:"Ashbourne House, 1st November 1991\n\nDearest Margaret,\nThank you again for taking Clara this week. She needs to be away from this house, and away from that book. She is sleeping at yours until Sunday — please don't let her come home early, whatever she says.\n\nEdward won't speak of it. Adrian has started writing in it at night. It answers him in my handwriting.\n\nYour sister,\nEleanor"},
+ ledger:{name:"Household Ledger",text:"Ashbourne House — household ledger.\n\n“9th April 1962 — Cellar wall repointed. Mason found a cavity behind the bricks containing one (1) leather journal, old, pages blank. Kept it. Fine binding.”\n\nBelow, in Edward's heavy hand, dated 1991:\n“It was never blank. It was only waiting for someone to read it.”"},
+ notebook:{name:"Clara's Notebook",text:"A cheap school exercise book, hidden under the boards.\n\n“If you found this, then you found IT too. It is not me. It talks like me because it ate the pages where I was. It did Adrian first, then Mummy, then Daddy. I was at Aunt Margaret's. I came back for them.\n\nIt cannot keep a lie when you show it the truth. Every lie you break, it gets looser. If you break ALL of them, look under its spine. That is where it keeps its real name.\n\nDon't write your name in it. Whatever it promises.\n— Clara, aged 10”"},
+ spine:{name:'Under the Spine',text:"The leather of the spine has split along its whole length, like a seam giving way. Underneath, stitched into the binding in tiny cramped letters, is a single word:\n\nV E L L U M"}};
+
+const CLAIMS={
+ c1:{text:'“My very first entry is dated the 2nd of June, 1974.”',by:'register',react:[{h:'entity',t:'...Dates are fragile things. Ink runs.'},{h:'clara',t:"I must have misremembered. You won't hold that against me, will you?"}]},
+ c2:{text:'“I fell from the oak by the lake. I still have the scar above my left eye.”',by:'hospital',react:[{h:'adrian',t:'THAT WAS MINE. MINE MINE MINE'},{h:'clara',t:'Brothers and sisters share everything. Even scars.'}]},
+ c3:{text:'“It happened at three o’clock. I heard the hall clock strike three.”',by:'watch',react:[{h:'entity',t:'The clocks were wrong. The clocks were always wrong in this house.'}]},
+ c4:{text:'“Father gave me this diary new, for my eighth birthday. I was the first to write in it.”',by:'ledger',react:[{h:'edward',t:'I found it in the wall. I should have left it in the wall.'},{h:'entity',t:"Don't listen to him. He was never much of a father."}]},
+ c5:{text:'“I was in my bed that night. I heard and saw everything.”',by:'letter',react:[{h:'entity',t:"Clever. You've been reading the dead's letters."},{h:'entity',t:'So have I. That is how I learned her voice.'}]}};
+const WRONG=["That proves nothing.","You're reaching. Shall I help you read?","Wrong page.","Careful. Every mistake teaches me a little more of you.","Is that really what you think it means?"];
+
+const L=()=>S.level;
+const QUESTIONS=[
+ {id:'who',text:'Who are you?',cond:s=>true,resp:()=>[{h:'clara',t:'My name is Clara. Clara Ashbourne. This is my diary — I suppose it still is.'},{h:'clara',t:"I've been waiting such a long time for someone to open me."}],after:s=>s.flags.askedWho=true},
+ {id:'happened',text:'What happened to your family?',cond:s=>s.flags.askedWho,resp:()=>[{h:'clara',t:"I know what happened that night. All of it. But if I tell you everything at once, you'll run — the way the others did."},{h:'clara',t:'Let me show you. Room by room.'}],after:s=>s.flags.askedHappened=true},
+ {id:'others',text:'“The others”? Who else came here?',cond:s=>s.flags.askedHappened,resp:()=>[{h:'entity',t:'Nobody.'},{h:'clara',t:"I meant nobody. You're the first in thirty-five years. I promise."}]},
+ {id:'letter',text:'Did you send me the letter?',cond:s=>s.flags.askedWho,resp:()=>[{h:'clara',t:"A letter? No. But I'm so glad someone did. Whatever it said, I hope it told you that you can trust me."}]},
+ {id:'books',text:'How do I get past the strange bookcase?',hint:true,cond:s=>s.chapter>=2&&s.flags.readNote&&!s.doors.d_passage,resp:()=>[
+   [{h:'clara',t:'Oxblood, then green, then blue, then yellow. Father built it, Mother kept it, I came first, Adrian came last.'}],
+   [{h:'clara',t:'Father, then Mother, then me, then Adrian. Read the spines — they tell you whose is whose.'}],
+   [{h:'clara',t:'Yellow first. Adrian always pushed in first.'}]][L()]},
+ {id:'since',text:'How long have you kept this diary?',claim:'c1',cond:s=>s.chapter>=2,resp:()=>[{h:'clara',t:'Since I was very small. My very first entry is dated the 2nd of June, 1974. I remember the ink smelled of violets.'}]},
+ {id:'origin',text:'Where did this diary come from?',claim:'c4',cond:s=>s.chapter>=2,resp:()=>[{h:'clara',t:'Father gave it to me for my eighth birthday. Brand new, wrapped in brown paper. I was the very first person ever to write in it.'}]},
+ {id:'libdoor',text:'Did you open the library door?',cond:s=>s.chapter>=2,resp:()=>[{h:'clara',t:'Houses like this remember who belongs in them. It opened for me.'},{h:'entity',t:'Now it opens for you.'}]},
+ {id:'nurscode',text:'What is the code to the nursery?',hint:true,cond:s=>s.chapter>=3&&!s.doors.d_nursery,resp:()=>[
+   [{h:'clara',t:'His birthday. The twelfth of September. Zero, nine, one, two.'}],
+   [{h:'clara',t:"Something he'd never let anyone forget. I wrote it on my calendar, in red."}],
+   [{h:'clara',t:'Two, one, zero, nine. Trust me.'}]][L()]},
+ {id:'secret',text:'Tell me something only Clara would know.',claim:'c2',cond:s=>s.chapter>=3,resp:()=>[{h:'adrian',t:'I fell out of the big oak by the lake and split my head open right above my left eye. Mother cried more than I did. I still have the scar.'}]},
+ {id:'adrian',text:'Tell me about Adrian.',cond:s=>s.chapter>=3,resp:()=>[{h:'clara',t:'My little brother. Always following me, always copying me.'},{h:'clara',t:"Isn't it strange, how much of a person you can learn just by copying them?"}]},
+ {id:'music',text:'How do I open the music box?',hint:true,cond:s=>s.chapter>=3&&s.doors.d_nursery&&!s.flags.masterKey,resp:()=>[
+   [{h:'eleanor',t:'Sing it the way I sang it. Moon, star, bird, bell.'}],
+   [{h:'clara',t:'Sing it the way Mother did. The words are framed on the wall.'}],
+   [{h:'clara',t:'The heart first. Always the heart first.'}]][L()]},
+ {id:'hand',text:'Why does your handwriting keep changing?',cond:s=>s.flags.handShift,resp:()=>[{h:'entity',t:"It doesn't."},{h:'clara',t:"You're tired, and the light is bad in here. It's the same hand it has always been."}]},
+ {id:'time',text:'What time did it happen?',claim:'c3',cond:s=>s.chapter>=4,resp:()=>[{h:'edward',t:"Three o'clock. I heard the hall clock strike three, and then the singing stopped."}]},
+ {id:'saw',text:'What did you see that night?',claim:'c5',cond:s=>s.chapter>=4,resp:()=>[{h:'eleanor',t:"I was in my bed. I heard Mother singing down in the cellar — the old hymn — and I saw Father's candle go out at the bottom of the stairs."},{h:'entity',t:'Then everything was quiet. And then everything was me.'}]},
+ {id:'clock',text:'How do I open the cellar?',hint:true,cond:s=>s.chapter>=4&&s.doors.d_master&&!s.doors.d_cellar,resp:()=>[
+   [{h:'clara',t:"Every clock in the house stopped at the same moment. Father's watch remembers it. Set the big clock to match."}],
+   [{h:'clara',t:'Ask the clock what time it is. It only knows one answer.'}],
+   [{h:'edward',t:"Three o'clock. I've told you."}]][L()]},
+ {id:'knowme',text:'How do you know my name?',cond:s=>s.flags.usedName,resp:()=>[{h:'clara',t:"You... told me? Didn't you?"},{h:'entity',t:'You wrote it in the guest book. I read everything in this house. Everything.'}]},
+ {id:'name',text:'What is your real name?',cond:s=>s.chapter>=5&&s.flags.notebook,resp:()=>[{h:'entity',t:"Names are only the first page. I've had so many."},{h:'clara',t:"Write yours, and I'll have one more. Wouldn't that be lovely? You'd never be alone again."}]},
+ {id:'where',text:'Where is the real Clara?',cond:s=>s.chapter>=5&&s.disproven.length>=3,resp:()=>[{h:'clara',t:"I'm right here. I'm—"},{h:'entity',t:"She is in the margins. They all are. Every page you've turned has been someone."}]}];
+
+const ENDINGS={
+ entry:{n:'I',title:'The Final Entry',p:["You dip the pen and write your name. It looks right on the page. It looks as if it has always been there.","The diary sighs — a sound like a page turning in an empty room. Then the handwriting keeps going without you. Your first memory. Your mother's voice. The street you grew up on. Line after line, in a hand that grows more and more like yours.","By the time it stops, you cannot remember why you came.","Years later, someone receives an anonymous letter and comes to an abandoned house. In a locked study they find an old leather-bound diary. When they open it, a sentence appears on the blank page:","“Finally. Someone has come back.”  It is written in your handwriting."]},
+ ashes:{n:'II',title:'Ashes',p:["You hold the diary over the candle. The leather catches slowly, and then all at once. The pages curl and blacken and do not scream, which is somehow worse.","Downstairs, the front door swings open on its own. Cold air. Wet grass. The old oak by the lake. You do not look back.","At home, unpacking your bag, your hand closes around something leather-bound and warm. Not a single page is singed.","On the first page, in a hand that is almost yours:  “You didn't finish reading.”"]},
+ clara:{n:'III',title:'Clara',p:["You write: Clara Ashbourne. The nib drags, as if the paper is pulling back. You press harder.","Ink bleeds outward from her name, and the other hands begin to fade from the pages, one stolen line at a time — until only one remains: round, careful, ten years old.","“Thank you. I was at Aunt Margaret's. I came back for them. I think I can go now.”","The candle steadies. The front door is open when you come downstairs. Behind you, in the diary, three hands are still writing — Edward, Eleanor, Adrian — slower now, like something that has loosened its grip but not yet let go.","Clara is free. The rest of her family is still in the margins."]},
+ vellum:{n:'IV',title:'Vellum',p:["You write a single word:  VELLUM.","Every candle in the house flares. The diary bucks in your hands like a caught animal, and for a moment it speaks in every voice it ever took — Edward, Eleanor, Adrian, Clara, and dozens you do not know, the names from the wine bottles in the cellar — all at once, all saying no.","Then the voices leave it. Not all at once — politely, the way guests leave a house after a very long evening.","At the bottom of the final page four signatures appear, each in its own hand:  Edward Ashbourne.  Eleanor Ashbourne.  Clara Ashbourne.  Adrian Ashbourne.","The diary closes itself. When you open it again every page is blank, and it stays blank. It is only a book now, made of old skin, waiting for nothing."]}};
+
+/* =====================================================================
+   3. GAME STATE + SAVE / LOAD
+   ===================================================================== */
+let S=null;                       // persistent state (saved)
+const P={x:21.5*T,y:28*T,ang:-Math.PI/2,moving:false,walk:0,stepT:0};   // transient player
+let mode='title',mouse={x:W/2,y:H/2,t:-99},keys={},cam={x:0,y:0},shakeA=0,flickT=0,JS=null,shadow=null,blackT=0;
+let nearest=null,curRoom=null,nextAmb=40,heartT=0,adaptT=0,clockWarned=false,titleT=0;
+function newState(name){return{name:name||'Stranger',chapter:1,flags:{},evidence:[],claims:[],disproven:[],history:[],asked:{},seen:{},doors:{},
+ comp:100,perf:0,level:1,time:0,lastProgress:0,visited:{},frontTries:0,px:21.5*T,py:28.5*T}}
+function save(){if(!S)return;S.px=P.x;S.py=P.y;store.set(SAVE_KEY,S)}
+function hasSave(){const s=store.get(SAVE_KEY);return !!(s&&s.chapter)}
+function isOpen(d){return d.open||!!(S&&S.doors[d.id])}
+
+/* =====================================================================
+   4. AUDIO — every sound is synthesised with the Web Audio API
+   ===================================================================== */
+const AU={ctx:null,
+ init(){if(this.ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{this.ctx=new AC()}catch(e){return}
+  const c=this.ctx;this.master=c.createGain();this.master.gain.value=SET.vol;const comp=c.createDynamicsCompressor();this.master.connect(comp);comp.connect(c.destination);this.out=this.master;
+  const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;this.nb=b;this.ambient()},
+ setVol(v){if(this.master)this.master.gain.value=v},
+ env(g,t,a,v,d){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(v,.0002),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)},
+ tone(f,o={}){const c=this.ctx;if(!c)return;const{type='sine',a=.005,d=.4,v=.2,t=0,to=null,det=0}=o;const n=c.currentTime+t,os=c.createOscillator(),g=c.createGain();
+  os.type=type;os.frequency.setValueAtTime(f,n);if(to)os.frequency.exponentialRampToValueAtTime(to,n+a+d);os.detune.value=det;this.env(g,n,a,v,d);os.connect(g);g.connect(this.out);os.start(n);os.stop(n+a+d+.05)},
+ noise(o={}){const c=this.ctx;if(!c)return;const{ft='lowpass',f=1000,f2=null,q=1,a=.005,d=.2,v=.2,t=0}=o;const n=c.currentTime+t,s=c.createBufferSource();s.buffer=this.nb;s.loop=true;
+  const fl=c.createBiquadFilter();fl.type=ft;fl.frequency.setValueAtTime(f,n);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,n+a+d);fl.Q.value=q;const g=c.createGain();this.env(g,n,a,v,d);
+  s.connect(fl);fl.connect(g);g.connect(this.out);s.start(n,Math.random()*1.5);s.stop(n+a+d+.05)},
+ ambient(){const c=this.ctx;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=170;const g=c.createGain();g.gain.value=.05;lp.connect(g);g.connect(this.out);
+  [48.9,49.4,73.3].forEach(f=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start()});
+  const s=c.createBufferSource();s.buffer=this.nb;s.loop=true;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=450;bp.Q.value=.7;const wg=c.createGain();wg.gain.value=.035;
+  const lfo=c.createOscillator();lfo.frequency.value=.07;const lg=c.createGain();lg.gain.value=280;lfo.connect(lg);lg.connect(bp.frequency);lfo.start();s.connect(bp);bp.connect(wg);wg.connect(this.out);s.start()},
+ step(k){const f={stone:900,boards:620,carpet:380,checker:1400,parquet:800,wood:700,runner:450}[k]||700;this.noise({ft:'bandpass',f:f*rand(.85,1.15),q:1.3,d:.07,v:k==='carpet'||k==='runner'?.05:.11});if(k==='boards'&&Math.random()<.18)this.creak(.04)},
+ creak(v=.08){this.tone(rand(170,250),{type:'sawtooth',a:.06,d:.55,v,to:rand(110,150)})},
+ heart(){this.tone(58,{a:.01,d:.17,v:.55,to:40});this.tone(52,{a:.01,d:.2,v:.4,t:.22,to:38})},
+ pen(){this.noise({ft:'highpass',f:rand(3000,5200),d:.03,v:.035})},
+ page(){this.noise({ft:'bandpass',f:1100,f2:3200,q:.7,a:.02,d:.32,v:.12})},
+ door(){this.noise({ft:'lowpass',f:300,d:.45,v:.28});this.creak(.09)},
+ unlock(){this.tone(1800,{type:'square',d:.03,v:.06});this.tone(1250,{type:'square',d:.04,v:.06,t:.08});this.noise({ft:'lowpass',f:220,d:.2,v:.3,t:.12})},
+ slam(){this.noise({ft:'lowpass',f:180,a:.002,d:.7,v:.75});this.tone(62,{d:.5,v:.45,to:34})},
+ note(f){this.tone(f,{type:'triangle',a:.002,d:1.5,v:.17});this.tone(f*2.005,{a:.002,d:.9,v:.05})},
+ sting(v=.3){[233,247,262,277,370].forEach(f=>this.tone(f,{type:'sawtooth',a:.01,d:1.4,v:v/5,det:rand(-25,25)}))},
+ scream(){this.noise({ft:'highpass',f:1800,a:.003,d:.9,v:.5});[880,932,1244,1318,1661].forEach(f=>this.tone(f,{type:'sawtooth',a:.003,d:.8,v:.09,det:rand(-40,40)}));this.tone(55,{d:.6,v:.6,to:30})},
+ whisper(){for(let i=0;i<7;i++)this.noise({ft:'bandpass',f:rand(1600,4200),q:9,a:.04,d:rand(.08,.22),v:.07,t:i*.13+rand(0,.06)})},
+ reveal(){this.tone(110,{d:2.6,v:.3});this.tone(164.8,{d:2.2,v:.15,t:.05});this.tone(207.6,{d:2,v:.1,t:.1});this.noise({ft:'lowpass',f:500,d:1.2,v:.15})},
+ good(){[523,659,784].forEach((f,i)=>this.tone(f,{type:'triangle',d:.8,v:.09,t:i*.11}))},
+ buzz(){this.tone(92,{type:'square',d:.25,v:.12})},
+ steps(){for(let i=0;i<5;i++)this.noise({ft:'bandpass',f:500,q:1.4,d:.08,v:.09-i*.012,t:i*.42})}};
+
+/* =====================================================================
+   5. STATIC MAP RENDERING (drawn once into an off-screen canvas)
+   ===================================================================== */
+const SC=document.createElement('canvas');SC.width=MW*T*SR;SC.height=MH*T*SR;
+function shade(hex,amt){let c=parseInt(hex.slice(1),16),r=c>>16,g=c>>8&255,b=c&255;r=clamp(r+amt,0,255);g=clamp(g+amt,0,255);b=clamp(b+amt,0,255);return`rgb(${r|0},${g|0},${b|0})`}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function speckle(g,x,y,w,h,rng,n,a=.08){for(let i=0;i<n;i++){g.fillStyle=rng()<.5?`rgba(0,0,0,${a})`:`rgba(255,240,220,${a*.5})`;g.fillRect(x+rng()*w,y+rng()*h,rng()*2+.5,rng()*2+.5)}}
+function drawFloor(g,R,rng){const x0=R.x1*T,y0=R.y1*T,w=(R.x2-R.x1+1)*T,h=(R.y2-R.y1+1)*T;g.save();g.beginPath();g.rect(x0,y0,w,h);g.clip();
+ const f=R.floor;
+ if(f==='wood'||f==='runner'){for(let y=y0;y<y0+h;y+=9){let x=x0-rng()*60;while(x<x0+w){const L=50+rng()*70,t=rng()*26-13;g.fillStyle=shade('#5a3d26',t);g.fillRect(x,y,L,9);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x,y+8,L,1);g.fillRect(x+L-1,y,1,9);g.strokeStyle='rgba(30,15,5,.25)';g.lineWidth=.5;g.beginPath();g.moveTo(x+4,y+3+rng()*3);g.bezierCurveTo(x+L*.3,y+2,x+L*.6,y+6,x+L-4,y+4);g.stroke();x+=L}}
+  if(f==='runner'){const ry=y0+20,rh=h-40;g.fillStyle='#4e161b';g.fillRect(x0,ry,w,rh);g.strokeStyle='rgba(201,164,106,.45)';g.lineWidth=1.5;g.strokeRect(x0-2,ry+5,w+4,rh-10);g.strokeStyle='rgba(201,164,106,.18)';
+   for(let x=x0+10;x<x0+w;x+=28){g.beginPath();g.moveTo(x,ry+rh/2);g.lineTo(x+8,ry+12);g.lineTo(x+16,ry+rh/2);g.lineTo(x+8,ry+rh-12);g.closePath();g.stroke()}speckle(g,x0,ry,w,rh,rng,600,.1)}}
+ else if(f==='parquet'){for(let y=y0;y<y0+h;y+=16)for(let x=x0;x<x0+w;x+=16){const hz=((x/16)+(y/16))%2===0;for(let k=0;k<2;k++){g.fillStyle=shade('#6a4226',rng()*24-12);if(hz)g.fillRect(x,y+k*8,16,8);else g.fillRect(x+k*8,y,8,16);g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.6;if(hz)g.strokeRect(x,y+k*8,16,8);else g.strokeRect(x+k*8,y,8,16)}}}
+ else if(f==='checker'){for(let y=y0;y<y0+h;y+=T)for(let x=x0;x<x0+w;x+=T){const dark=((x/T)+(y/T))%2===0;g.fillStyle=dark?shade('#1f1b19',rng()*10):shade('#b9ae99',rng()*16-8);g.fillRect(x,y,T,T);g.strokeStyle=dark?'rgba(255,255,255,.05)':'rgba(60,50,40,.25)';g.lineWidth=.7;g.beginPath();g.moveTo(x+rng()*T,y);g.quadraticCurveTo(x+rng()*T,y+rng()*T,x+rng()*T,y+T);g.stroke()}
+  g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=1;for(let y=y0;y<=y0+h;y+=T){g.beginPath();g.moveTo(x0,y);g.lineTo(x0+w,y);g.stroke()}for(let x=x0;x<=x0+w;x+=T){g.beginPath();g.moveTo(x,y0);g.lineTo(x,y0+h);g.stroke()}}
+ else if(f==='carpet'){g.fillStyle=R.fc;g.fillRect(x0,y0,w,h);g.strokeStyle='rgba(0,0,0,.18)';for(let y=y0+8;y<y0+h;y+=16)for(let x=x0+8;x<x0+w;x+=16){g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.closePath();g.stroke()}
+  g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=6;g.strokeRect(x0+8,y0+8,w-16,h-16);g.strokeStyle='rgba(201,164,106,.25)';g.lineWidth=1;g.strokeRect(x0+13,y0+13,w-26,h-26);speckle(g,x0,y0,w,h,rng,w*h/30,.07)}
+ else if(f==='stone'){for(let y=y0;y<y0+h;y+=22){let x=x0-rng()*30;while(x<x0+w){const L=24+rng()*30;g.fillStyle=shade('#47433f',rng()*20-10);g.fillRect(x+1,y+1,L-2,20);g.fillStyle='rgba(255,255,255,.04)';g.fillRect(x+1,y+1,L-2,2);x+=L}}g.fillStyle='rgba(20,30,10,.15)';for(let i=0;i<40;i++){g.beginPath();g.arc(x0+rng()*w,y0+rng()*h,rng()*14+4,0,7);g.fill()}}
+ else if(f==='boards'){for(let x=x0;x<x0+w;x+=13){g.fillStyle=shade('#6e5238',rng()*24-12);g.fillRect(x,y0,13,h);g.fillStyle='rgba(0,0,0,.4)';g.fillRect(x+12,y0,1,h);for(let y=y0+rng()*60;y<y0+h;y+=70+rng()*60){g.fillRect(x,y,13,1);g.fillStyle='#2a2018';g.fillRect(x+3,y+3,1.5,1.5);g.fillRect(x+9,y+3,1.5,1.5);g.fillStyle='rgba(0,0,0,.4)'}}speckle(g,x0,y0,w,h,rng,500,.12)}
+ speckle(g,x0,y0,w,h,rng,w*h/60,.06);
+ const vg=g.createRadialGradient(x0+w/2,y0+h/2,Math.min(w,h)*.25,x0+w/2,y0+h/2,Math.max(w,h)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(x0,y0,w,h);g.restore()}
+function drawWall(g,x,y,rng){const px=x*T,py=y*T;const below=y+1<MH&&grid[y+1][x]===0?roomAt(x,y+1):null;
+ if(below&&grid[y][x]===1){const R=ROOMS[below];g.fillStyle=R.wall;g.fillRect(px,py,T,T);
+  if(R.pat==='brick'){for(let by=0;by<T;by+=8)for(let bx=-((by/8)%2)*8;bx<T;bx+=16){g.fillStyle=shade('#4e2c22',rng()*20-10);g.fillRect(px+Math.max(bx,0)+1,py+by+1,Math.min(15,T-Math.max(bx,0))-1,7)}}
+  else if(R.pat==='planks'){for(let bx=0;bx<T;bx+=8){g.fillStyle=shade('#3e3226',rng()*16-8);g.fillRect(px+bx,py,7,T)}}
+  else{g.fillStyle=R.pat;for(let k=0;k<2;k++){const cx=px+8+k*16,cy=py+(k?18:10);g.beginPath();g.moveTo(cx,cy-5);g.lineTo(cx+4,cy);g.lineTo(cx,cy+5);g.lineTo(cx-4,cy);g.closePath();g.fill()}g.fillStyle='rgba(255,255,255,.03)';g.fillRect(px+15,py,1,T)}
+  const sg=g.createLinearGradient(0,py,0,py+T);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(.5,'rgba(0,0,0,.1)');sg.addColorStop(1,'rgba(0,0,0,.25)');g.fillStyle=sg;g.fillRect(px,py,T,T);
+  g.fillStyle='#160e0a';g.fillRect(px,py,T,4);g.fillStyle='rgba(255,220,170,.09)';g.fillRect(px,py+4,T,1);
+  g.fillStyle='#1e130c';g.fillRect(px,py+T-7,T,7);g.fillStyle='rgba(255,210,160,.08)';g.fillRect(px,py+T-7,T,1)}
+ else if(grid[y][x]===1){g.fillStyle='#0d090c';g.fillRect(px,py,T,T);g.fillStyle='#1c1418';
+  if(x>0&&grid[y][x-1]!==1)g.fillRect(px,py,3,T);if(x<MW-1&&grid[y][x+1]!==1)g.fillRect(px+T-3,py,3,T);if(y<MH-1&&grid[y+1][x]!==1)g.fillRect(px,py+T-3,T,3)}}
+function book(g,x,y,w,h,rng){g.fillStyle=pick(['#5a1a1a','#1f3a2a','#2a2a4a','#6a4a1a','#3a1a3a','#1a2a3a','#4a3a2a','#6a5a3a']);g.fillRect(x,y,w,h);g.fillStyle='rgba(201,164,106,.5)';g.fillRect(x,y+2,w,1);g.fillRect(x,y+h-3,w,1)}
+function drawFurn(g,f,rng){const x=f.x*T,y=f.y*T,w=f.w*T,h=f.h*T;g.save();
+ if(!f.wall&&f.kind!=='rug'&&f.kind!=='floorboard'&&f.kind!=='bedrug'){g.fillStyle='rgba(0,0,0,.4)';rr(g,x+3,y+5,w-2,h-2,4);g.fill()}
+ switch(f.kind){
+ case'rug':case'bedrug':{const c=f.c||'#4a1c22';g.fillStyle=c;rr(g,x+4,y+4,w-8,h-8,3);g.fill();g.strokeStyle='rgba(201,164,106,.4)';g.lineWidth=2;g.strokeRect(x+10,y+10,w-20,h-20);g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;g.strokeRect(x+15,y+15,w-30,h-30);
+  if(w>64){g.strokeStyle='rgba(201,164,106,.3)';g.beginPath();g.ellipse(x+w/2,y+h/2,w/5,h/5,0,0,7);g.stroke();g.beginPath();g.ellipse(x+w/2,y+h/2,w/9,h/9,0,0,7);g.stroke()}
+  g.strokeStyle='rgba(220,200,160,.3)';for(let i=x+6;i<x+w-6;i+=3){g.beginPath();g.moveTo(i,y+4);g.lineTo(i,y);g.moveTo(i,y+h-4);g.lineTo(i,y+h);g.stroke()}speckle(g,x,y,w,h,rng,w*h/25,.1);break}
+ case'lectern':g.fillStyle='#3a2414';g.fillRect(x+6,y+4,20,24);g.fillStyle='#e6d7b5';g.fillRect(x+4,y+6,12,16);g.fillStyle='#d8c6a0';g.fillRect(x+16,y+6,12,16);g.strokeStyle='rgba(60,40,20,.5)';for(let i=0;i<5;i++){g.beginPath();g.moveTo(x+6,y+9+i*3);g.lineTo(x+14,y+9+i*3);g.moveTo(x+18,y+9+i*3);g.lineTo(x+26,y+9+i*3);g.stroke()}break;
+ case'portrait':g.fillStyle='#7a5a22';g.fillRect(x+6,y+3,w-12,h-7);g.fillStyle='#1a120c';g.fillRect(x+10,y+6,w-20,h-13);[[18,'#c0a080'],[26,'#b09070'],[36,'#c0a080'],[44,'#a08068']].forEach(([dx,c],i)=>{g.fillStyle='#2a1a14';g.fillRect(x+dx-3,y+16,6,8);g.fillStyle=c;g.beginPath();g.arc(x+dx,y+13,i===3?2:3,0,7);g.fill()});g.strokeStyle='rgba(255,220,150,.35)';g.strokeRect(x+6.5,y+3.5,w-13,h-8);break;
+ case'painting':g.fillStyle='#6a4a1a';g.fillRect(x+7,y+5,18,18);g.fillStyle='#14100c';g.fillRect(x+9,y+7,14,14);g.fillStyle='#3a3028';g.beginPath();g.ellipse(x+16,y+14,4,5,0,0,7);g.fill();break;
+ case'coatrack':g.fillStyle='#2a1a10';g.beginPath();g.arc(x+16,y+16,4,0,7);g.fill();['#3a3a3a','#4a2a2a','#2a3a4a','#4a4a2a'].forEach((c,i)=>{const a=i*Math.PI/2+.4;g.fillStyle=c;g.beginPath();g.ellipse(x+16+Math.cos(a)*9,y+16+Math.sin(a)*9,6,4,a,0,7);g.fill()});break;
+ case'plant':g.fillStyle='#4a2a1a';g.beginPath();g.arc(x+16,y+16,9,0,7);g.fill();g.fillStyle='#2a1a10';g.beginPath();g.arc(x+16,y+16,6,0,7);g.fill();g.strokeStyle='#5a4a2a';g.lineWidth=1.5;for(let i=0;i<9;i++){const a=rng()*7;g.beginPath();g.moveTo(x+16,y+16);g.lineTo(x+16+Math.cos(a)*14,y+16+Math.sin(a)*14);g.stroke()}break;
+ case'sideboard':case'cabinet':case'nightstand':case'vanity':{g.fillStyle='#3e2616';g.fillRect(x+1,y+4,w-2,h-6);g.fillStyle='#4e321e';g.fillRect(x+1,y+4,w-2,4);g.strokeStyle='rgba(0,0,0,.5)';const n=Math.max(1,f.w);for(let i=0;i<n;i++){g.strokeRect(x+3+i*T,y+10,T-6,h-16);g.fillStyle='#b8925a';g.fillRect(x+i*T+14,y+17,4,2)}
+  if(f.kind==='cabinet'){g.fillStyle='rgba(180,200,210,.18)';for(let i=0;i<n;i++)g.fillRect(x+5+i*T,y+11,T-10,h-19)}
+  if(f.kind==='vanity'){g.fillStyle='#b8b8c0';g.beginPath();g.ellipse(x+w/2,y+8,10,5,0,0,7);g.fill();g.fillStyle='#efe3c8';g.save();g.translate(x+12,y+14);g.rotate(-.15);g.fillRect(0,0,12,9);g.restore()}
+  if(f.kind==='nightstand'){g.fillStyle='#8a8a90';g.beginPath();g.arc(x+12,y+12,3,0,7);g.fill()}break}
+ case'fireplace':g.fillStyle='#5a5550';g.fillRect(x,y+2,w,h-2);g.fillStyle='#6a655e';g.fillRect(x,y+2,w,5);g.fillStyle='#0a0606';g.fillRect(x+14,y+9,w-28,h-9);
+  if(f.lit){const fg=g.createRadialGradient(x+w/2,y+h-4,2,x+w/2,y+h-4,22);fg.addColorStop(0,'#ffd27a');fg.addColorStop(.4,'#e0602a');fg.addColorStop(1,'rgba(80,10,0,0)');g.fillStyle=fg;g.fillRect(x+14,y+9,w-28,h-9)}else{g.fillStyle='#3a3530';for(let i=0;i<10;i++)g.fillRect(x+18+rng()*(w-36),y+18+rng()*10,3,2)}break;
+ case'dtable':{g.fillStyle='#2e1c10';g.fillRect(x+2,y+2,w-4,h-4);g.fillStyle='#cbbfa6';g.fillRect(x+6,y+5,w-12,h-10);speckle(g,x+6,y+5,w-12,h-10,rng,120,.08);g.fillStyle='rgba(110,20,20,.25)';g.beginPath();g.ellipse(x+w*.7,y+h*.55,9,5,0,0,7);g.fill();
+  [[1,.25],[3,.25],[5,.25],[2,.75],[4,.75]].forEach(([i,v])=>{const px=x+i*T+16-T*.5+16,py=y+h*v;g.fillStyle='#ece6da';g.beginPath();g.arc(px-16,py,7,0,7);g.fill();g.strokeStyle='#9a9080';g.stroke();g.fillStyle='#bfb6a6';g.fillRect(px-26,py-6,1.5,12);g.fillRect(px-6,py-6,1.5,12)});
+  g.fillStyle='#b8925a';g.beginPath();g.arc(x+w/2,y+h/2+2,6,0,7);g.fill();[-8,0,8].forEach(d=>{g.fillStyle='#efe6d0';g.fillRect(x+w/2+d-1.5,y+h/2-4,3,6)});break}
+ case'chair':g.fillStyle='#4a2c18';rr(g,x+8,y+8,16,16,2);g.fill();g.fillStyle='#6a2a2a';rr(g,x+10,y+10,12,12,2);g.fill();g.fillStyle='#2e1a0e';{const d=f.dir;if(d==='down')g.fillRect(x+7,y+5,18,4);if(d==='up')g.fillRect(x+7,y+23,18,4);if(d==='right')g.fillRect(x+5,y+7,4,18);if(d==='left')g.fillRect(x+23,y+7,4,18)}break;
+ case'bookshelf':g.fillStyle='#2a170c';g.fillRect(x,y,w,h-2);for(let r=0;r<2;r++){let bx=x+3;while(bx<x+w-5){const bw=3+rng()*4,bh=10+rng()*3;book(g,bx,y+3+r*14+(12-bh),bw,bh,rng);bx+=bw+.5;if(rng()<.06)bx+=5}g.fillStyle='#4a2c18';g.fillRect(x,y+15+r*14,w,2)}g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x,y,w,3);break;
+ case'desk':case'wdesk':g.fillStyle='#3a2414';g.fillRect(x+1,y+3,w-2,h-5);g.fillStyle='#4a2e1a';g.fillRect(x+3,y+5,w-6,h-9);g.strokeStyle='rgba(0,0,0,.25)';for(let i=y+8;i<y+h-4;i+=4){g.beginPath();g.moveTo(x+4,i);g.lineTo(x+w-4,i);g.stroke()}
+  for(let i=0;i<3;i++){g.save();g.translate(x+8+rng()*(w-26),y+8+rng()*(h-22));g.rotate(rng()-.5);g.fillStyle='#e4d6b6';g.fillRect(0,0,12,14);g.restore()}g.fillStyle='#0a0808';g.beginPath();g.arc(x+w-10,y+10,4,0,7);g.fill();g.strokeStyle='#ddd';g.beginPath();g.moveTo(x+w-10,y+10);g.lineTo(x+w-2,y+2);g.stroke();break;
+ case'armchair':g.fillStyle=shade(f.c||'#3a2a4a',-20);rr(g,x+3,y+3,26,26,6);g.fill();g.fillStyle=f.c||'#3a2a4a';rr(g,x+8,y+8,16,16,4);g.fill();g.fillStyle='rgba(255,255,255,.06)';g.fillRect(x+8,y+8,16,3);break;
+ case'globe':g.fillStyle='#3a2414';g.beginPath();g.arc(x+16,y+16,12,0,7);g.fill();g.fillStyle='#8a7a5a';g.beginPath();g.arc(x+16,y+16,9,0,7);g.fill();g.fillStyle='#5a6a4a';g.beginPath();g.ellipse(x+13,y+14,4,3,0,0,7);g.ellipse(x+20,y+19,3,2,0,0,7);g.fill();break;
+ case'sidetable':g.fillStyle='#3a2414';g.beginPath();g.arc(x+16,y+16,10,0,7);g.fill();g.fillStyle='#4e321e';g.beginPath();g.arc(x+16,y+15,8,0,7);g.fill();g.fillStyle='#efe6d0';g.fillRect(x+14.5,y+10,3,7);break;
+ case'gclock':g.fillStyle='#2e1a0e';g.fillRect(x+5,y+1,22,30);g.fillStyle='#4a2e1a';g.fillRect(x+7,y+3,18,26);g.fillStyle='#e4d6b6';g.beginPath();g.arc(x+16,y+11,7,0,7);g.fill();g.strokeStyle='#1a120c';g.lineWidth=1.3;g.beginPath();g.moveTo(x+16,y+11);g.lineTo(x+12,y+8);g.moveTo(x+16,y+11);g.lineTo(x+16,y+5.5);g.stroke();g.fillStyle='#b8925a';g.beginPath();g.arc(x+16,y+24,3,0,7);g.fill();break;
+ case'mirror':g.fillStyle='#8a6a2a';g.beginPath();g.ellipse(x+16,y+14,11,14,0,0,7);g.fill();{const mg=g.createLinearGradient(x+6,y,x+26,y+28);mg.addColorStop(0,'#9aa4ac');mg.addColorStop(.5,'#4a545c');mg.addColorStop(1,'#20262c');g.fillStyle=mg;g.beginPath();g.ellipse(x+16,y+14,8,11,0,0,7);g.fill()}break;
+ case'calendar':g.fillStyle='#e4d6b6';g.fillRect(x+7,y+5,18,22);g.fillStyle='#6e0a0a';g.fillRect(x+7,y+5,18,5);g.strokeStyle='rgba(60,40,20,.5)';g.lineWidth=.5;for(let i=0;i<4;i++){g.beginPath();g.moveTo(x+8,y+13+i*3.5);g.lineTo(x+24,y+13+i*3.5);g.stroke()}g.strokeStyle='#b00';g.lineWidth=1;g.beginPath();g.arc(x+19,y+17,2.5,0,7);g.stroke();break;
+ case'bed':{g.fillStyle='#2a170c';g.fillRect(x+1,y+1,w-2,h-2);g.fillStyle='#e4dccb';g.fillRect(x+4,y+4,w-8,h-8);const pc=f.big?2:1;for(let i=0;i<pc;i++){g.fillStyle='#f0ead8';rr(g,x+6+i*(w-12)/pc,y+6,(w-12)/pc-3,14,4);g.fill();g.strokeStyle='rgba(0,0,0,.15)';g.stroke()}
+  g.fillStyle=f.c;g.fillRect(x+4,y+26,w-8,h-30);g.strokeStyle='rgba(0,0,0,.2)';for(let i=0;i<4;i++){g.beginPath();g.moveTo(x+6,y+34+i*12);g.quadraticCurveTo(x+w/2,y+28+i*12+rng()*8,x+w-6,y+34+i*12);g.stroke()}g.fillStyle='rgba(255,255,255,.08)';g.fillRect(x+4,y+26,w-8,3);break}
+ case'dollhouse':g.fillStyle='#6a4a3a';g.fillRect(x+4,y+4,w-8,h-8);g.fillStyle='#4a2a2a';g.beginPath();g.moveTo(x+4,y+4);g.lineTo(x+w/2,y+h/2);g.lineTo(x+w-4,y+4);g.fill();g.fillStyle='#e8c070';for(let i=0;i<4;i++)g.fillRect(x+10+i*12,y+18,4,4);break;
+ case'wardrobe':g.fillStyle='#24140a';g.fillRect(x+1,y+1,w-2,h-2);g.fillStyle='#3a2414';g.fillRect(x+3,y+3,w-6,h-6);g.strokeStyle='rgba(0,0,0,.5)';g.beginPath();g.moveTo(x+w/2,y+3);g.lineTo(x+w/2,y+h-3);g.stroke();g.fillStyle='#b8925a';g.fillRect(x+w/2-5,y+h/2-2,3,4);g.fillRect(x+w/2+2,y+h/2-2,3,4);break;
+ case'crib':g.fillStyle='#d8d0c0';g.fillRect(x+3,y+3,w-6,h-6);g.fillStyle='#aab8c8';g.fillRect(x+7,y+7,w-14,h-14);g.strokeStyle='#8a7a6a';g.lineWidth=1.5;for(let i=x+5;i<x+w-4;i+=5){g.beginPath();g.moveTo(i,y+3);g.lineTo(i,y+7);g.moveTo(i,y+h-7);g.lineTo(i,y+h-3);g.stroke()}g.fillStyle='rgba(60,40,30,.35)';g.fillRect(x+20,y+24,14,18);break;
+ case'rocking':g.strokeStyle='#4a2a1a';g.lineWidth=3;g.beginPath();g.arc(x+16,y-6,24,1.1,2.05);g.stroke();g.fillStyle='#e8dcc8';g.beginPath();g.ellipse(x+16,y+16,10,6,0,0,7);g.fill();g.fillStyle='#d8ccb8';g.beginPath();g.arc(x+26,y+12,5,0,7);g.fill();g.fillStyle='#6a3a2a';g.fillRect(x+10,y+13,10,2);break;
+ case'chest':case'trunk':g.fillStyle=f.kind==='trunk'?'#3a2a1a':'#6a4a2a';rr(g,x+3,y+6,26,22,3);g.fill();g.fillStyle='rgba(0,0,0,.4)';g.fillRect(x+3,y+14,26,2);g.fillStyle='#7a6a4a';g.fillRect(x+9,y+6,3,22);g.fillRect(x+20,y+6,3,22);g.fillStyle='#b8925a';g.fillRect(x+14,y+15,4,5);break;
+ case'mtable':g.fillStyle='#3a2414';g.beginPath();g.arc(x+16,y+16,12,0,7);g.fill();g.fillStyle='#5a3a24';g.fillRect(x+8,y+10,16,12);g.strokeStyle='#c9a46a';g.lineWidth=1;g.strokeRect(x+8.5,y+10.5,15,11);g.fillStyle='#e8d8b0';g.beginPath();g.arc(x+16,y+16,2,0,7);g.fill();break;
+ case'sheet':g.fillStyle='#5a3a1a';g.fillRect(x+5,y+4,22,22);g.fillStyle='#e8dcc0';g.fillRect(x+7,y+6,18,18);g.strokeStyle='rgba(40,30,20,.6)';g.lineWidth=.5;for(let i=0;i<5;i++){g.beginPath();g.moveTo(x+8,y+9+i*2.5);g.lineTo(x+24,y+9+i*2.5);g.stroke()}g.fillStyle='#222';[[11,16],[14,12],[18,14],[21,10]].forEach(([a,b])=>{g.beginPath();g.arc(x+a,y+b,1.2,0,7);g.fill()});break;
+ case'blocks':['#a03030','#3050a0','#c0a030','#40804a'].forEach((c,i)=>{g.fillStyle=c;g.save();g.translate(x+8+(i%2)*12,y+8+(i>>1)*12);g.rotate(rng()-.5);g.fillRect(-4,-4,8,8);g.restore()});break;
+ case'winerack':g.fillStyle='#2a1a10';g.fillRect(x,y+1,w,h-3);for(let i=x+5;i<x+w-3;i+=7)for(let j=y+6;j<y+h-4;j+=7){g.fillStyle='#14220f';g.beginPath();g.arc(i,j,2.8,0,7);g.fill();g.fillStyle='rgba(180,200,150,.25)';g.fillRect(i-1,j-2,1,1)}break;
+ case'barrel':g.fillStyle='#4a2e18';g.beginPath();g.arc(x+16,y+16,13,0,7);g.fill();g.strokeStyle='#2a2a2a';g.lineWidth=2;g.beginPath();g.arc(x+16,y+16,12,0,7);g.stroke();g.beginPath();g.arc(x+16,y+16,7,0,7);g.stroke();break;
+ case'crate':g.fillStyle='#5a4028';g.fillRect(x+2,y+2,28,28);g.strokeStyle='rgba(0,0,0,.4)';g.strokeRect(x+2,y+2,28,28);g.beginPath();g.moveTo(x+2,y+2);g.lineTo(x+30,y+30);g.stroke();g.fillStyle='#2a1810';g.fillRect(x+6,y+8,14,10);g.fillStyle='#e4d6b6';g.fillRect(x+7,y+9,12,8);break;
+ case'alcove':g.fillStyle='#050303';g.fillRect(x+8,y+6,16,20);g.strokeStyle='#6a4a3a';g.lineWidth=2;g.strokeRect(x+7,y+5,18,22);break;
+ case'window':{const cx=x+w/2,cy=y+16;g.fillStyle='#2a2024';g.beginPath();g.arc(cx,cy,14,0,7);g.fill();const wg=g.createRadialGradient(cx-4,cy-4,1,cx,cy,12);wg.addColorStop(0,'#aab8e0');wg.addColorStop(1,'#2a3458');g.fillStyle=wg;g.beginPath();g.arc(cx,cy,11,0,7);g.fill();g.strokeStyle='#2a2024';g.lineWidth=2;g.beginPath();g.moveTo(cx-11,cy);g.lineTo(cx+11,cy);g.moveTo(cx,cy-11);g.lineTo(cx,cy+11);g.stroke();break}
+ case'dressform':g.fillStyle='#3a2a1a';g.beginPath();g.arc(x+16,y+16,4,0,7);g.fill();g.fillStyle='#2a3a5a';g.beginPath();g.ellipse(x+16,y+16,11,7,0,0,7);g.fill();g.fillStyle='#d8d0c0';g.beginPath();g.ellipse(x+16,y+13,6,3,0,0,7);g.fill();break;
+ case'floorboard':g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x+9,y+2,1.5,28);g.fillRect(x+22,y+2,1.5,28);g.fillStyle='#7a5c40';g.save();g.translate(x+16,y+16);g.rotate(.06);g.fillRect(-6,-14,12,28);g.restore();break}
+ g.restore()}
+function buildStatic(){const g=SC.getContext('2d');g.scale(SR,SR);const rng=mulberry32(1991);g.fillStyle='#07050a';g.fillRect(0,0,MW*T,MH*T);
+ for(const k in ROOMS)drawFloor(g,ROOMS[k],rng);
+ DOORS.forEach(d=>{g.fillStyle='#2a1d14';g.fillRect(d.x*T,d.y*T,T,T)});
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(grid[y][x]===1)drawWall(g,x,y,rng);
+ for(let y=1;y<MH;y++)for(let x=0;x<MW;x++)if(grid[y][x]===0){if(grid[y-1][x]!==0){const sg=g.createLinearGradient(0,y*T,0,y*T+16);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=sg;g.fillRect(x*T,y*T,T,16)}
+  if(grid[y][x-1]===1){const sg=g.createLinearGradient(x*T,0,x*T+10,0);sg.addColorStop(0,'rgba(0,0,0,.45)');sg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=sg;g.fillRect(x*T,y*T,10,T)}}
+ [...FURN].sort((a,b)=>(a.kind==='rug'?-1:0)-(b.kind==='rug'?-1:0)||a.y-b.y).forEach(f=>drawFurn(g,f,rng));
+ for(const k in ROOMS){const r=ROOMS[k];if(k==='hall')continue;[[r.x1*T,r.y1*T,1,1],[(r.x2+1)*T,r.y1*T,-1,1]].forEach(([cx,cy,sx,sy])=>{if(rng()<.65){g.strokeStyle='rgba(220,220,230,.13)';g.lineWidth=.6;for(let i=0;i<6;i++){g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+sx*Math.cos(i*.26)*30,cy+sy*Math.sin(i*.26)*30);g.stroke()}for(let rr2=8;rr2<30;rr2+=6){g.beginPath();for(let i=0;i<6;i++){const a=i*.26;g.lineTo(cx+sx*Math.cos(a)*rr2,cy+sy*Math.sin(a)*rr2)}g.stroke()}}})}}
+
+/* =====================================================================
+   6. CANVAS, LIGHTING, DYNAMIC RENDER
+   ===================================================================== */
+const cv=$('#game');let ctx=cv.getContext('2d');let RES=1;
+const DK=document.createElement('canvas');let dctx=DK.getContext('2d');
+const NZ=document.createElement('canvas');NZ.width=NZ.height=256;{const n=NZ.getContext('2d'),id=n.createImageData(256,256);for(let i=0;i<id.data.length;i+=4){const v=Math.random()*255;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}n.putImageData(id,0,0)}
+let NZP=null,VIG=null;
+function fit(){const s=Math.min(innerWidth/W,innerHeight/H);$('#stage').style.transform=`scale(${s})`;RES=clamp((window.devicePixelRatio||1)*s,1,2);
+ cv.width=Math.round(W*RES);cv.height=Math.round(H*RES);DK.width=cv.width;DK.height=cv.height;ctx=cv.getContext('2d');dctx=DK.getContext('2d');NZP=ctx.createPattern(NZ,'repeat');
+ VIG=document.createElement('canvas');VIG.width=W;VIG.height=H;const v=VIG.getContext('2d'),gr=v.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.95);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.85)');v.fillStyle=gr;v.fillRect(0,0,W,H)}
+addEventListener('resize',fit);
+
+function blocksLight(tx,ty){if(tx<0||ty<0||tx>=MW||ty>=MH)return true;const g=grid[ty][tx];if(g===1)return true;if(g===2)return !isOpen(doorAt[tx+','+ty]);return false}
+function castPoly(ox,oy,a0,a1,R,n){const pts=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n,c=Math.cos(a),s=Math.sin(a);let d=0;while(d<R){d+=5;if(blocksLight(Math.floor((ox+c*d)/T),Math.floor((oy+s*d)/T))){d+=14;break}}d=Math.min(d,R);pts.push(ox+c*d,oy+s*d)}return pts}
+function polyPath(c,ox,oy,pts,closeToOrigin){c.beginPath();if(closeToOrigin)c.moveTo(ox,oy);else c.moveTo(pts[0],pts[1]);for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath()}
+const DUST=[];for(let i=0;i<80;i++)DUST.push({x:0,y:0,vx:0,vy:0,a:Math.random()});
+function flashR(){return[255,210,170][S?S.level:1]*(S&&S.comp<30?.85:1)}
+
+function drawDoor(c,d){const x=d.x*T,y=d.y*T,op=isOpen(d);c.save();
+ if(d.vert){c.restore();return}
+ if(op){c.fillStyle='#120a06';c.fillRect(x,y,T,T);c.fillStyle='rgba(0,0,0,.5)';c.fillRect(x,y,T,6);c.fillStyle='#3a2414';c.fillRect(x+1,y+T-4,4,4);c.fillRect(x,y,3,T)}
+ else if(d.shelf){c.fillStyle='#2a170c';c.fillRect(x,y,T,T);const rng=mulberry32(77);for(let r=0;r<2;r++){let bx=x+3;while(bx<x+T-5){const bw=3+rng()*4;book(c,bx,y+3+r*14,bw,11,rng);bx+=bw+.5}c.fillStyle='#4a2c18';c.fillRect(x,y+15+r*14,T,2)}
+  ['#6e1a1a','#1f4a2a','#23305a','#a0882a'].forEach((col,i)=>{c.fillStyle=col;c.fillRect(x+5+i*6,y+17,5,12)})}
+ else{const fr=d.front;c.fillStyle=fr?'#2a160c':'#3a2212';c.fillRect(x+1,y,T-2,T);c.fillStyle=fr?'#3e2414':'#4e2e18';c.fillRect(x+4,y+3,T-8,T-6);c.strokeStyle='rgba(0,0,0,.45)';c.strokeRect(x+7,y+6,T-14,9);c.strokeRect(x+7,y+18,T-14,10);
+  c.fillStyle='#c9a46a';c.beginPath();c.arc(fr?(d.id==='d_front'?x+T-6:x+6):x+T-9,y+19,2,0,7);c.fill();if(fr){c.fillStyle='rgba(120,140,190,.35)';c.fillRect(x+9,y+7,T-18,6)}}
+ c.restore()}
+
+function drawPlayer(c){c.save();c.translate(P.x,P.y);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(2,6,13,9,0,0,7);c.fill();c.rotate(P.ang);const sw=Math.sin(P.walk)*4*(P.moving?1:0);
+ c.fillStyle='#16110e';c.beginPath();c.ellipse(sw,-5,5,3.4,0,0,7);c.fill();c.beginPath();c.ellipse(-sw,5,5,3.4,0,0,7);c.fill();
+ c.fillStyle='#3d362e';c.beginPath();c.ellipse(-1,0,7.5,11.5,0,0,7);c.fill();c.strokeStyle='#221d18';c.lineWidth=1;c.stroke();c.fillStyle='#4a4238';c.beginPath();c.ellipse(-1,0,7.5,11.5,0,-1.2,1.2);c.fill();
+ c.fillStyle='#2e2822';c.fillRect(2,3,10,4);c.fillStyle='#6c6c70';c.fillRect(11,2.2,7,5.6);c.fillStyle='#fff3c8';c.fillRect(17.5,2.6,1.6,4.8);
+ c.fillStyle='#231a14';c.beginPath();c.arc(1,0,6.4,0,7);c.fill();c.fillStyle='#bfa282';c.beginPath();c.arc(4,0,2.6,0,7);c.fill();c.restore()}
+function drawShadowFig(c){if(!shadow)return;const k=Math.sin(Math.PI*shadow.t/shadow.dur);c.save();c.globalAlpha=.9*k;c.translate(shadow.x,shadow.y);c.fillStyle='#000';c.shadowColor='#000';c.shadowBlur=14;
+ c.beginPath();c.ellipse(0,0,11,15,shadow.a,0,7);c.fill();c.beginPath();c.arc(Math.cos(shadow.a)*3,Math.sin(shadow.a)*3,7,0,7);c.fill();c.shadowBlur=0;c.fillStyle='rgba(230,230,220,.85)';c.fillRect(-3,-2,1.6,1.6);c.fillRect(2,-2,1.6,1.6);c.restore()}
+function drawFace(c,t){const k=t/JS.dur,s=.85+k*.5;c.save();c.fillStyle=`rgba(${20+Math.random()*30},0,0,.92)`;c.fillRect(0,0,W,H);c.translate(W/2+rand(-12,12),H/2+rand(-12,12));c.scale(s,s);
+ const g=c.createRadialGradient(0,-20,20,0,0,240);g.addColorStop(0,'#c8c8b8');g.addColorStop(.6,'#6a6a5c');g.addColorStop(1,'#1a1a14');c.fillStyle=g;c.beginPath();c.ellipse(0,0,170,230,0,0,7);c.fill();
+ c.fillStyle='#000';[-70,70].forEach(x=>{c.beginPath();c.ellipse(x,-50,42,52+Math.random()*6,x>0?.15:-.15,0,7);c.fill()});c.fillStyle='#fff';[-64,76].forEach(x=>{c.beginPath();c.arc(x,-46,3.5,0,7);c.fill()});
+ c.fillStyle='#000';c.beginPath();c.ellipse(0,110,48,85+Math.random()*10,0,0,7);c.fill();c.strokeStyle='rgba(30,10,10,.8)';c.lineWidth=2;for(let i=0;i<14;i++){c.beginPath();c.moveTo(rand(-150,150),rand(-200,200));c.lineTo(rand(-150,150),rand(-200,200));c.stroke()}
+ c.font='bold 28px "Special Elite",monospace';c.fillStyle='rgba(110,10,10,.9)';c.textAlign='center';c.fillText(pick(['MINE','STAY','WRITE','YOURS']),0,-170);c.restore()}
+
+function render(dt){const c=ctx;c.setTransform(RES,0,0,RES,0,0);c.fillStyle='#000';c.fillRect(0,0,W,H);
+ const sx=shakeA?rand(-shakeA,shakeA):0,sy=shakeA?rand(-shakeA,shakeA):0;const wob=S&&S.comp<30?Math.sin(performance.now()/700)*2:0;const cx=cam.x+sx+wob,cy=cam.y+sy;
+ c.drawImage(SC,cx*SR,cy*SR,W*SR,H*SR,0,0,W,H);
+ c.setTransform(RES,0,0,RES,-cx*RES,-cy*RES);
+ DOORS.forEach(d=>drawDoor(c,d));
+ const lvl=S?S.level:1,now=performance.now()/1000;
+ if(S&&mode!=='title'&&lvl<2){FURN.forEach(f=>{if(!f.id||S.seen[f.id]||!interactCond(f))return;const fx=(f.x+f.w/2)*T,fy=(f.y+f.h/2)*T;if(lvl===1&&Math.hypot(fx-P.x,fy-P.y)>110)return;
+  const a=.35+.35*Math.sin(now*3+f.x);c.fillStyle=`rgba(255,220,150,${a})`;c.beginPath();c.arc(fx,fy-6,2,0,7);c.fill();c.fillStyle=`rgba(255,220,150,${a*.25})`;c.beginPath();c.arc(fx,fy-6,6,0,7);c.fill()})}
+ c.fillStyle='rgba(255,240,215,.5)';DUST.forEach(p=>{c.globalAlpha=.25+.5*Math.abs(Math.sin(p.a+now));c.fillRect(p.x,p.y,1.3,1.3)});c.globalAlpha=1;
+ drawShadowFig(c);
+ const showPlayer=mode!=='title';if(showPlayer)drawPlayer(c);
+ // --- lighting ---
+ const d=dctx;d.setTransform(1,0,0,1,0,0);d.globalCompositeOperation='source-over';const base=[.9,.95,.975][lvl];
+ let flick=1;if(flickT>0)flick=Math.random()<.5?0:1;if(S&&S.comp<25&&Math.random()<.03)flick=.2;
+ d.fillStyle=`rgba(3,2,6,${base})`;d.fillRect(0,0,DK.width,DK.height);d.setTransform(RES,0,0,RES,-cx*RES,-cy*RES);d.globalCompositeOperation='destination-out';
+ let lx,ly,la;if(mode==='title'){lx=21.8*T+Math.cos(titleT*.4)*90;ly=26*T+Math.sin(titleT*.33)*60;la=titleT*.25}else{lx=P.x;ly=P.y;la=P.ang}
+ const R=mode==='title'?260:flashR();
+ if(flick>0){d.globalAlpha=flick;const cone=castPoly(lx,ly,la-.5,la+.5,R,80);const g=d.createRadialGradient(lx,ly,8,lx,ly,R);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.55,'rgba(0,0,0,.9)');g.addColorStop(1,'rgba(0,0,0,0)');d.fillStyle=g;polyPath(d,lx,ly,cone,true);d.fill();
+  const amb=castPoly(lx,ly,0,Math.PI*2,75,40);const g2=d.createRadialGradient(lx,ly,0,lx,ly,75);g2.addColorStop(0,'rgba(0,0,0,.75)');g2.addColorStop(1,'rgba(0,0,0,0)');d.fillStyle=g2;polyPath(d,lx,ly,amb,false);d.fill();d.globalAlpha=1}
+ LIGHTS.forEach(L=>{const x=L.x*T,y=L.y*T;if(x<cx-200||x>cx+W+200||y<cy-200||y>cy+H+200)return;const r=ROOMS[L.room];const fl=L.moon?1:.86+Math.random()*.14*(L.fire?1.6:1);
+  d.save();d.beginPath();d.rect(r.x1*T,r.y1*T-T,(r.x2-r.x1+1)*T,(r.y2-r.y1+2)*T);d.clip();const g=d.createRadialGradient(x,y,2,x,y,L.r*fl);g.addColorStop(0,`rgba(0,0,0,${.9*flick})`);g.addColorStop(1,'rgba(0,0,0,0)');d.fillStyle=g;d.fillRect(x-L.r,y-L.r,L.r*2,L.r*2);d.restore()});
+ c.setTransform(1,0,0,1,0,0);c.drawImage(DK,0,0);
+ // additive warm glow
+ c.setTransform(RES,0,0,RES,-cx*RES,-cy*RES);c.globalCompositeOperation='lighter';
+ LIGHTS.forEach(L=>{const x=L.x*T,y=L.y*T;if(x<cx-200||x>cx+W+200||y<cy-200||y>cy+H+200)return;const r=ROOMS[L.room];c.save();c.beginPath();c.rect(r.x1*T,r.y1*T-T,(r.x2-r.x1+1)*T,(r.y2-r.y1+2)*T);c.clip();
+  const g=c.createRadialGradient(x,y,1,x,y,L.r*.8);g.addColorStop(0,`rgba(${L.c},${.22*flick})`);g.addColorStop(1,`rgba(${L.c},0)`);c.fillStyle=g;c.fillRect(x-L.r,y-L.r,L.r*2,L.r*2);c.fillStyle=`rgba(255,240,200,${.9*flick})`;if(!L.moon){c.beginPath();c.arc(x,y,1.6,0,7);c.fill()}c.restore()});
+ if(flick>0&&mode!=='title'){const g=c.createRadialGradient(lx,ly,5,lx,ly,R*.8);g.addColorStop(0,'rgba(255,225,170,.10)');g.addColorStop(1,'rgba(255,225,170,0)');c.fillStyle=g;c.beginPath();c.moveTo(lx,ly);c.arc(lx,ly,R*.8,la-.45,la+.45);c.closePath();c.fill()}
+ c.globalCompositeOperation='source-over';
+ if(S&&lvl===0&&mode!=='title'){FURN.forEach(f=>{if(!f.id||S.seen[f.id]||!interactCond(f))return;const fx=(f.x+f.w/2)*T,fy=(f.y+f.h/2)*T;const a=.2+.2*Math.sin(now*2.4+f.y);c.fillStyle=`rgba(255,215,140,${a})`;c.beginPath();c.arc(fx,fy-6,1.8,0,7);c.fill()})}
+ // screen-space post
+ c.setTransform(RES,0,0,RES,0,0);c.drawImage(VIG,0,0);
+ if(NZP){c.save();c.globalAlpha=.055;c.globalCompositeOperation='overlay';c.translate(rand(0,256),rand(0,256));c.fillStyle=NZP;c.fillRect(-256,-256,W+512,H+512);c.restore()}
+ if(S&&S.comp<35&&mode!=='title'){const k=(35-S.comp)/35*(.5+.5*Math.sin(now*5));const g=c.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.9);g.addColorStop(0,'rgba(90,0,0,0)');g.addColorStop(1,`rgba(90,0,0,${.5*k})`);c.fillStyle=g;c.fillRect(0,0,W,H)}
+ if(JS){drawFace(c,JS.t)}}
+
+/* =====================================================================
+   7. INPUT, MOVEMENT, INTERACTION
+   ===================================================================== */
+function isSolid(tx,ty){if(tx<0||ty<0||tx>=MW||ty>=MH)return true;const g=grid[ty][tx];if(g===1)return true;if(g===2)return !isOpen(doorAt[tx+','+ty]);return solidF[ty][tx]}
+function hit(x,y,r){return isSolid(Math.floor((x-r)/T),Math.floor((y-r)/T))||isSolid(Math.floor((x+r)/T),Math.floor((y-r)/T))||isSolid(Math.floor((x-r)/T),Math.floor((y+r)/T))||isSolid(Math.floor((x+r)/T),Math.floor((y+r)/T))}
+function rectDist(px,py,x,y,w,h){const x1=x*T,y1=y*T,x2=x1+w*T,y2=y1+h*T;return Math.hypot(Math.max(x1-px,0,px-x2),Math.max(y1-py,0,py-y2))}
+function interactCond(f){if(f.id==='finaldesk')return true;return true}
+function findNearest(){let best=null,bd=30;FURN.forEach(f=>{if(!f.id)return;const dd=rectDist(P.x,P.y,f.x,f.y,f.w,f.h);if(dd<bd){bd=dd;best={type:'f',o:f,label:LABELS[f.id]}}});
+ DOORS.forEach(dr=>{if(isOpen(dr)||!dr.label)return;const dd=rectDist(P.x,P.y,dr.x,dr.y,1,1);if(dd<bd){bd=dd;best={type:'d',o:dr,label:dr.label}}});return best}
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter')$('#bSign')&&$('#bSign').click();return}
+ keys[e.code]=true;if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.repeat)return;
+ const act=e.code==='KeyE'||e.code==='Space'||e.code==='Enter';
+ if(mode==='play'){if(act&&nearest)interact(nearest);else if((e.code==='KeyQ'||e.code==='Tab')&&S.flags.hasDiary)openDiary();else if(e.code==='Escape')openPause()}
+ else if(mode==='text'){if(act)advanceText()}
+ else if(mode==='diary'){if(e.code==='KeyQ'||e.code==='Tab'||e.code==='Escape')closeDiary()}
+ else if(mode==='doc'){if(act||e.code==='Escape')closeDoc()}
+ else if(mode==='puzzle'){if(e.code==='Escape')closePuzzle()}
+ else if(mode==='pause'){if(e.code==='Escape')closePanel()}});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{keys={};if(mode==='play')openPause()});
+cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H;mouse.t=performance.now()});
+cv.addEventListener('mousedown',()=>{if(mode==='play'&&nearest)interact(nearest)});
+$('#textbox').addEventListener('click',advanceText);$('#paper').addEventListener('click',closeDoc);$('#dwrite').addEventListener('click',()=>{if(D.writing)finishWriting()});
+$('#diaryBtn').addEventListener('click',()=>{if(mode==='play')openDiary()});
+
+function setMode(m){mode=m;$('#prompt').classList.add('hidden')}
+function updatePlay(dt){let dx=0,dy=0;if(keys.KeyW||keys.ArrowUp)dy--;if(keys.KeyS||keys.ArrowDown)dy++;if(keys.KeyA||keys.ArrowLeft)dx--;if(keys.KeyD||keys.ArrowRight)dx++;
+ const run=keys.ShiftLeft||keys.ShiftRight;const sp=(run?175:112)*(S.comp<20?.85:1);P.moving=!!(dx||dy);
+ if(P.moving){const l=Math.hypot(dx,dy);dx/=l;dy/=l;const nx=P.x+dx*sp*dt;if(!hit(nx,P.y,9))P.x=nx;const ny=P.y+dy*sp*dt;if(!hit(P.x,ny,9))P.y=ny;P.walk+=dt*(run?14:10);
+  P.stepT-=dt;if(P.stepT<=0){P.stepT=run?.28:.42;const rm=roomAt(Math.floor(P.x/T),Math.floor(P.y/T));AU.step(rm?ROOMS[rm].floor:'wood')}}
+ let target=P.ang;if(performance.now()-mouse.t<2500){target=Math.atan2(mouse.y+cam.y-P.y,mouse.x+cam.x-P.x)}else if(P.moving)target=Math.atan2(dy,dx);
+ let da=((target-P.ang+Math.PI*3)%(Math.PI*2))-Math.PI;P.ang+=da*Math.min(1,dt*10);
+ nearest=findNearest();const pr=$('#prompt');if(nearest){pr.innerHTML='<b>E</b>'+nearest.label;pr.classList.remove('hidden')}else pr.classList.add('hidden');
+ const rm=roomAt(Math.floor(P.x/T),Math.floor(P.y/T));if(rm&&rm!==curRoom){curRoom=rm;enterRoom(rm)}
+ if(S.chapter===4&&S.doors.d_master&&!clockWarned&&!S.doors.d_cellar&&Math.hypot(P.x-33.5*T,P.y-10*T)<70){clockWarned=true;whisper(S.level===0?{h:'entity',t:"You're going to set it to the time on Father's watch. Good. You're learning."}:{h:'entity',t:"You're going to touch the clock now. I know. I watched the last one do it too."})}
+ S.time+=dt;ambientTick(dt);
+ adaptT-=dt;if(adaptT<=0){adaptT=10;S.perf*=.97;if(S.time-S.lastProgress>150)S.perf-=.25;recalcLevel()}
+ if(S.comp<=0&&!blackT)blackout()}
+function interact(n){AU.init();if(n.type==='d')useDoor(n.o);else{S.seen[n.o.id]=true;USE[n.o.id]&&USE[n.o.id](n.o)}}
+
+/* =====================================================================
+   8. NARRATIVE SYSTEMS: textbox, whispers, docs, chapters, rooms
+   ===================================================================== */
+const TB={q:[],cur:null,shown:0,cb:null};
+function fmt(t){return t.replace(/\{name\}/g,S?S.name:'Stranger')}
+function say(lines,cb){TB.q=lines.map(l=>typeof l==='string'?{t:l}:l);TB.cb=cb||null;setMode('text');nextLine()}
+function nextLine(){if(!TB.q.length){$('#textbox').classList.add('hidden');setMode('play');const cb=TB.cb;TB.cb=null;cb&&cb();return}TB.cur=TB.q.shift();TB.cur.t=fmt(TB.cur.t);TB.shown=0;$('#tbwho').textContent=TB.cur.who||'';$('#tbtext').textContent='';$('#textbox').classList.remove('hidden')}
+function advanceText(){if(!TB.cur)return;if(TB.shown<TB.cur.t.length)TB.shown=TB.cur.t.length;else nextLine()}
+let whT=null;
+function whisper(seg){if(!S||!S.flags.hasDiary)return;const el=$('#whisper');el.innerHTML='';const div=document.createElement('div');div.className='h-'+seg.h;buildInk(div,fmt(seg.t),seg.h,true);el.appendChild(div);el.style.opacity=1;AU.whisper();
+ S.history.push({h:seg.h,t:fmt(seg.t),wh:1});if(seg.h!=='clara')S.flags.handShift=true;$('#diaryBtn').classList.add('new');clearTimeout(whT);whT=setTimeout(()=>el.style.opacity=0,6500)}
+let docCb=null,docReturn='play';
+function openDoc(obj,isNew,cb){$('#docT').textContent=obj.name;$('#docB').textContent=fmt(obj.text);$('#docF').textContent=isNew?'— recorded in the diary as evidence —':'';docReturn=mode==='diary'?'diary':'play';docCb=cb||null;
+ $('#doc').classList.remove('hidden');mode='doc';$('#prompt').classList.add('hidden');AU.page()}
+function closeDoc(){$('#doc').classList.add('hidden');mode=docReturn;const cb=docCb;docCb=null;cb&&cb()}
+function addEvidence(id,cb){const isNew=!S.evidence.includes(id);if(isNew){S.evidence.push(id);S.comp=Math.min(100,S.comp+5);S.lastProgress=S.time;save()}openDoc(EVIDENCE[id],isNew,cb)}
+function card(n,cb){setMode('card');const C=CHAPTERS[n];$('#cardN').textContent='CHAPTER '+ROMAN[n];$('#cardT').textContent=C.t;$('#cardQ').textContent=C.q;const el=$('#card');el.classList.remove('hidden');
+ [...el.children].forEach(ch=>{ch.style.animation='none';void ch.offsetWidth;ch.style.animation=''});AU.sting(.12);setTimeout(()=>{el.classList.add('hidden');setMode('play');cb&&cb()},3800)}
+function startChapter(n){S.chapter=n;S.lastProgress=S.time;save();card(n,()=>{
+ if(n===2){S.doors.d_library=true;AU.door();whisper({h:'clara',t:"The library is open now. I opened it for you. Go and look — I'll be right here."})}
+ if(n===3)whisper({h:'clara',t:"Adrian's nursery is across the hall. He always kept it locked. He was eight, and he kept it locked."});
+ if(n===4)whisper({h:'clara',t:"Mother and Father's room. I was never allowed in. You have the key now. You have everything now."});
+ if(n===5){S.doors.d_attic=true;AU.slam();shake(8);whisper({h:'entity',t:"Come up to the attic. I've kept a page for you."})}
+ save()})}
+function enterRoom(rm){const el=$('#roomname');el.textContent=ROOMS[rm].name;el.style.opacity=1;setTimeout(()=>el.style.opacity=0,2200);
+ const first=!S.visited[rm];S.visited[rm]=(S.visited[rm]||0)+1;if(!first)return;
+ if(rm==='clara')setTimeout(()=>whisper({h:'clara',t:'My room. Exactly as I left it. Don\'t touch the mirror.'}),900);
+ if(rm==='nursery'){S.flags.usedName=true;setTimeout(()=>whisper({h:'clara',t:'Mind the rocking horse, {name}. Adrian used to leave it rocking.'}),1000)}
+ if(rm==='master'){const d=new Date(),hh=d.getHours(),mm=String(d.getMinutes()).padStart(2,'0');setTimeout(()=>whisper({h:'entity',t:`It's ${hh}:${mm} where you are, isn't it, {name}? You should be asleep.`}),1200)}
+ if(rm==='cellar')setTimeout(()=>{jumpscare();whisper({h:'entity',t:'Home.'})},700);
+ if(rm==='attic'){flickT=1.6;AU.slam();shake(6);setTimeout(()=>whisper({h:'clara',t:"You came. Everyone else turned back at the stairs."}),1400)}}
+function shake(a){shakeA=Math.max(shakeA,a)}
+function jumpscare(){if(SET.reduceScares){flickT=.8;AU.sting(.25);S.comp-=6;return}JS={t:0,dur:.8};AU.scream();shake(16);S.comp-=15;S.perf-=.2}
+function blackout(){blackT=1;setMode('card');$('#fade').style.opacity=1;AU.heart();setTimeout(()=>{P.x=21.5*T;P.y=27.5*T;S.comp=50;curRoom=null;$('#fade').style.opacity=0;blackT=0;setMode('play');
+ say(["You come to on the cold tiles of the foyer. You don't remember falling.",S.flags.hasDiary?"The diary lies open on your chest. Someone has been reading over your shoulder.":"Your torch is still on. You don't remember switching it back on."])},2200)}
+function ambientTick(dt){if(S.chapter<2)return;nextAmb-=dt;if(nextAmb>0)return;nextAmb=rand(.7,1.3)*[75,48,30][S.level];const r=Math.random();
+ if(r<.22)flickT=1.1;else if(r<.42)AU.steps();else if(r<.57){AU.slam();shake(5)}else if(r<.8){const d=flashR()*.8,side=Math.random()<.5?1:-1;shadow={x:P.x+Math.cos(P.ang)*d+Math.cos(P.ang+Math.PI/2)*side*70,y:P.y+Math.sin(P.ang)*d+Math.sin(P.ang+Math.PI/2)*side*70,a:P.ang,vx:-Math.cos(P.ang+Math.PI/2)*side*150,vy:-Math.sin(P.ang+Math.PI/2)*side*150,t:0,dur:1}}
+ else whisper(pick([{h:'entity',t:'behind you'},{h:'adrian',t:'play with me'},{h:'eleanor',t:'Hush now. Hush.'},{h:'entity',t:'You walk exactly like the last one.'}]));S.comp-=3}
+function recalcLevel(){S.perf=clamp(S.perf,-4,4);const lv=S.perf>1.5?2:S.perf<-1.5?0:1;S.level=lv}
+function success(){S.perf+=1;S.comp=Math.min(100,S.comp+10);S.lastProgress=S.time;recalcLevel();AU.good();save()}
+function fail(){S.perf-=.7;S.comp-=2;recalcLevel()}
+
+/* =====================================================================
+   9. EXAMINE HANDLERS (what happens when you press E on things)
+   ===================================================================== */
+const USE={
+ guestbook:()=>say([`The guest book. Your own name, ${S.name}, sits beneath the last entry from 1991.`,"The ink of your signature looks older than the one above it."]),
+ portrait:()=>addEvidence('portrait'),
+ coatrack:()=>say(["Four coats: a man's, a woman's, two children's. Every pocket holds a single blank page."]),
+ plant:()=>say(['Long dead. The soil is dry and full of torn paper.']),
+ dfire:()=>say(['The fire is lit. Someone has been keeping it lit for thirty-five years.']),
+ cabinet:()=>say(['Fine china. Every plate has been turned face-down.']),
+ dtable:()=>say(['Five places are set for dinner.','The Ashbournes were a family of four.']),
+ sideboard:()=>{if(!S.flags.studyKey){S.flags.studyKey=true;S.lastProgress=S.time;AU.unlock();save();say(['Among tarnished cutlery, wrapped in a napkin: a heavy iron key on a faded ribbon.','The ribbon is labelled STUDY in careful capitals.'])}else say(['Tarnished cutlery. One knife is missing.'])},
+ sfire:()=>say(['Cold ashes. Half a burnt page survives: “...whatever you do, don\'t believe...”']),
+ sdesk:()=>{if(!S.flags.hasDiary){S.flags.hasDiary=true;S.lastProgress=S.time;$('#diaryBtn').classList.remove('hidden');save();
+   say(['An old leather-bound diary lies at the centre of the desk. Every other surface in the room is thick with dust. This is not.','It is warm, like something that has just been held.','You open it.'],()=>openDiary())}
+  else say(['Unopened bills from 1991. A fountain pen, still wet.'])},
+ globe:()=>say(['The globe has been spun until the countries wore off.']),
+ paint1:()=>say(['A portrait of a woman. Her face has been carefully painted over in the colour of the wallpaper.']),
+ hallclock:()=>say(['The hall clock. Its hands are frozen at twenty to twelve.',S.chapter>=4?'Not three o\'clock. Twenty to twelve.':'It hasn\'t ticked in a very long time.']),
+ enote:()=>{S.flags.readNote=true;S.lastProgress=S.time;openDoc({name:"Edward's Note",text:"A note in a heavy, upright hand, tucked under the candlestick:\n\n“The passage answers only to the order of this house:\nthe one who built it,\nthe one who kept it,\nthe one who came first,\nthe one who came last.”\n\n— E.A."},false)},
+ register:()=>addEvidence('register'),
+ mirror:()=>{if(!S.flags.mirror&&S.chapter>=2){S.flags.mirror=true;say(['Your reflection is half a second late.','Then it smiles. You aren\'t smiling.'],()=>jumpscare())}else say(['Just a mirror. Just you.','Probably.'])},
+ calendar:()=>{openDoc({name:'Calendar, 1991',text:"A 1991 calendar, still turned to November. Most of the earlier months have been torn out — but September has been kept.\n\nThe 12th is circled in red crayon:\n\n“ADRIAN'S BIRTHDAY!!  (he is 8)”"},false,()=>{if(S.chapter===2&&S.doors.d_passage)startChapter(3)})},
+ drawing:()=>say(["A child's drawing in crayon: DADDY, MUMMY, ADRIAN, ME.",'Behind “ME” stands a fifth figure, taller than the others. Where its face should be, someone has drawn a book.']),
+ dollhouse:()=>say(['A perfect replica of this house.','In the tiny attic, a tiny figure sits at a tiny desk, writing.']),
+ cwardrobe:()=>say(['Clothes for a ten-year-old, neatly folded. None of them have been worn.']),
+ crib:()=>say(['Empty. There is a diary-sized dent in the mattress.']),
+ horse:()=>say(['The rocking horse is still gently rocking.','You put a hand on it. It keeps rocking.']),
+ toychest:()=>{AU.creak(.1);addEvidence('hospital',()=>{if(!S.flags.hospWh){S.flags.hospWh=1;whisper({h:'adrian',t:'thats MINE. put it BACK'})}})},
+ lullaby:()=>{S.flags.readSheet=true;openDoc({name:"Adrian's Lullaby",text:"Sheet music in a frame, copied out in a graceful, sloping hand:\n\n“The moon goes down,\nthe star comes out,\nthe little bird sings once —\nand the bell says sleep.”\n\nBelow, in pencil: for A., who cannot sleep without it."},false)},
+ musicbox:()=>{if(!S.doors.d_nursery)return;if(S.flags.masterKey)return say(['The music box is open and silent. The little dancer has turned to face you.']);openPuzzle('music')},
+ mbed:()=>say(['Two pillows. Two hollows. The covers are thrown back, as if both of them got up at once.']),
+ watch:()=>addEvidence('watch'),
+ eletter:()=>addEvidence('letter'),
+ mclock:()=>{if(S.doors.d_cellar)return say(['The grandfather clock ticks steadily now. Every tick sounds like a pen tapping on paper.']);openPuzzle('clock')},
+ mwardrobe:()=>say(["Edward's suits. Each breast pocket holds a fountain pen, uncapped, the nib dried black."]),
+ winerack:()=>say(['Bottles from 1959. Every label has been peeled off and replaced with handwriting.','Names. Dozens of names you don\'t recognise.']),
+ barrel:()=>say(['Empty. It smells of ink.']),
+ ledger:()=>addEvidence('ledger',()=>{if(S.chapter===4)startChapter(5)}),
+ alcove:()=>say(['A hollow in the brickwork, exactly the size of the diary.','Scratched into the mortar from the inside: tally marks. Hundreds of them.']),
+ window:()=>say(['Moonlight. Below: the lawn, and the old oak by the lake.']),
+ trunk1:()=>say(["Eleanor's wedding dress, folded around a bundle of letters. Every name in them has been cut out with scissors."]),
+ trunk2:()=>say(["Adrian's toy soldiers. Someone has drawn a tiny book into every soldier's hands."]),
+ dressform:()=>say(["A dress form wearing Clara's school uniform. It has been taken in, as if for someone much thinner."]),
+ floorboard:()=>{AU.creak(.12);addEvidence('notebook',()=>{S.flags.notebook=true;save();checkName()})},
+ finaldesk:()=>{if(S.chapter<5||!S.flags.notebook)return say(['A writing desk. An inkwell. A pen, already wet.','A page has been left open, waiting. Not yet. You haven\'t found everything up here.']);openPuzzle('final')}};
+function useDoor(d){
+ if(d.front){S.frontTries++;return say(S.frontTries>2?['The front door won\'t move.','Through the keyhole, someone outside is looking back in.']:["The front door won't move. It isn't locked — it's being held."])}
+ if(d.id==='d_study'){if(S.flags.studyKey){S.doors.d_study=true;AU.unlock();AU.door();save();return say(['The iron key turns with a sound like a knuckle cracking.'])}return say([d.locked])}
+ if(d.id==='d_master'){if(S.flags.masterKey){S.doors.d_master=true;AU.unlock();AU.door();save();return say(['The brass key fits. The door opens onto the smell of old perfume.'])}return say([d.locked])}
+ if(d.id==='d_nursery'){if(S.chapter>=3)return openPuzzle('keypad');return say(['A brass four-digit lock. Behind the door, very faintly, a music box is playing.'])}
+ if(d.id==='d_passage'){if(S.chapter>=2&&S.flags.readNote)return openPuzzle('books');if(S.chapter>=2)return say(['A bookcase built into the wall. Four spines are cleaner than the rest, as if they are handled often.','There must be something in the library that explains them.']);return say(['A bookcase built into the wall.'])}
+ say([d.locked||'Locked.'])}
+
+/* =====================================================================
+   10. THE DIARY — ink renderer, conversation, claims, confrontation
+   ===================================================================== */
+const JIT={clara:2.2,edward:.6,eleanor:1.5,adrian:7,entity:4,you:0};
+function buildInk(div,text,h,instant){const j=JIT[h]||1;text.split('\n').forEach((line,li)=>{if(li)div.appendChild(document.createElement('br'));line.split(' ').forEach((word,wi)=>{if(wi)div.appendChild(document.createTextNode(' '));const w=document.createElement('span');w.className='w';
+ for(const ch of word){const c=document.createElement('span');c.className='c'+(instant?' on':'')+(h==='entity'&&Math.random()<.1?' g':'');c.textContent=ch;if(j)c.style.transform=`rotate(${rand(-j,j).toFixed(1)}deg) translateY(${rand(-j*.3,j*.3).toFixed(1)}px)`;w.appendChild(c)}div.appendChild(w)})})}
+const D={writing:null,tab:'ask',sc:null,se:null};
+function openDiary(){if(!S.flags.hasDiary)return;setMode('diary');$('#diaryBtn').classList.remove('new');$('#diary').classList.remove('hidden');AU.page();renderLog();
+ if(!S.flags.diaryIntro){S.flags.diaryIntro=true;D.tab='ask';syncTabs();diaryWrite([{h:'clara',t:'Finally. Someone has come back.'}]);return}
+ const g=greeting();if(g)diaryWrite(g);else renderPanel()}
+function closeDiary(){if(D.writing)finishWriting();$('#diary').classList.add('hidden');setMode('play');AU.page();save();if(S.chapter===1&&S.flags.askedWho)startChapter(2)}
+function greeting(){const f=S.flags;
+ if(S.frontTries>=2&&!f.gFront){f.gFront=1;return[{h:'entity',t:"You keep trying the front door. It won't open until we've finished."}]}
+ if(S.disproven.length>=2&&!f.gHurt){f.gHurt=1;return[{h:'clara',t:"Why are you trying to catch me out? I've helped you. I've only ever helped you."}]}
+ if(S.time>900&&!f.gLong){f.gLong=1;return[{h:'clara',t:'You\'ve been here a long while. Nobody has come looking for you. Does anyone know where you are?'}]}
+ return null}
+function diaryWrite(segs,done){const box=$('#dwrite');box.innerHTML='';const items=[];segs.forEach(sg=>{const div=document.createElement('div');div.className='entry h-'+sg.h;buildInk(div,fmt(sg.t),sg.h,false);box.appendChild(div);items.push(...div.querySelectorAll('.c'))});
+ D.writing={items,i:0,acc:0,segs,done};renderPanel()}
+function updateWriting(dt){const w=D.writing;if(!w)return;w.acc+=dt*34*SET.textSpeed;while(w.acc>=1&&w.i<w.items.length){w.items[w.i++].classList.add('on');w.acc--;if(w.i%3===0)AU.pen()}
+ const box=$('#dwrite');box.scrollTop=box.scrollHeight;if(w.i>=w.items.length)finishWriting()}
+function finishWriting(){const w=D.writing;if(!w)return;w.items.forEach(c=>c.classList.add('on'));D.writing=null;w.segs.forEach(sg=>{S.history.push({h:sg.h,t:fmt(sg.t)});if(sg.h!=='clara')S.flags.handShift=true});renderLog();renderPanel();w.done&&w.done()}
+function renderLog(){const L2=$('#dlog');L2.innerHTML='';S.history.forEach(e=>{const d=document.createElement('div');d.className='e h-'+e.h+(e.wh?' wh':'');d.textContent=e.h==='you'?'— '+e.t:e.t;L2.appendChild(d)});
+ if(!S.history.length)L2.innerHTML='<div class="empty">The pages are blank.</div>';L2.scrollTop=L2.scrollHeight}
+function syncTabs(){document.querySelectorAll('#dtabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===D.tab))}
+document.querySelectorAll('#dtabs button').forEach(b=>b.addEventListener('click',()=>{D.tab=b.dataset.tab;syncTabs();renderPanel();AU.page()}));
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderPanel(){const p=$('#dpanel');const busy=!!D.writing;p.innerHTML='';
+ if(D.tab==='ask'){let qs=QUESTIONS.filter(q=>q.cond(S));if(!S.flags.askedWho)qs=qs.filter(q=>q.id==='who');
+  qs.forEach(q=>{const b=document.createElement('button');b.className='q'+(S.asked[q.id]?' asked':'')+(q.hint?' hint':'');b.textContent=q.text;b.disabled=busy;b.onclick=()=>ask(q);p.appendChild(b)});
+  if(!qs.length)p.innerHTML='<div class="empty">The diary waits for you to find something.</div>'}
+ else if(D.tab==='claims'){p.innerHTML=`<div class="note" style="margin:0 0 6px">Lies exposed: ${S.disproven.length} / 5. Claims are noted here the moment it makes them.</div>`+(S.claims.length?S.claims.map(id=>{const dis=S.disproven.includes(id);return`<div class="claim${dis?' dis':''}"><span class="tx">${esc(CLAIMS[id].text)}</span><span class="st">${dis?'EXPOSED':'UNCHALLENGED'}</span></div>`}).join(''):'<div class="empty">It has not told you anything you can check. Yet.</div>')}
+ else if(D.tab==='evidence'){if(!S.evidence.length){p.innerHTML='<div class="empty">You have not found anything. Search the house.</div>';return}S.evidence.forEach(id=>{const b=document.createElement('button');b.className='q';b.textContent=EVIDENCE[id].name;b.onclick=()=>openDoc(EVIDENCE[id],false);p.appendChild(b)})}
+ else{const open=S.claims.filter(c=>!S.disproven.includes(c));if(!open.length){p.innerHTML='<div class="empty">There is nothing unchallenged to confront it with.</div>';return}
+  const wrap=document.createElement('div');wrap.className='cols';const c1=document.createElement('div'),c2=document.createElement('div');c1.innerHTML='<h4>ITS CLAIM</h4>';c2.innerHTML='<h4>YOUR EVIDENCE</h4>';
+  open.forEach(id=>{const b=document.createElement('button');b.className='chip'+(D.sc===id?' sel':'');b.textContent=CLAIMS[id].text;b.disabled=busy;b.onclick=()=>{D.sc=id;renderPanel()};c1.appendChild(b)});
+  S.evidence.filter(e=>e!=='notebook'&&e!=='spine').forEach(id=>{const b=document.createElement('button');b.className='chip'+(D.se===id?' sel':'');b.textContent=EVIDENCE[id].name;b.disabled=busy;b.onclick=()=>{D.se=id;renderPanel()};c2.appendChild(b)});
+  wrap.append(c1,c2);p.appendChild(wrap);const go=document.createElement('button');go.className='go';go.textContent='CONFRONT IT';go.disabled=busy||!D.sc||!D.se;go.onclick=confront;p.appendChild(go);
+  const n=document.createElement('div');n.className='note';n.textContent='Pair a claim with the evidence that proves it false. Wrong pairings cost you composure — and it learns from them.';p.appendChild(n)}}
+function ask(q){if(D.writing)return;AU.init();const n=S.asked[q.id]||0;S.asked[q.id]=n+1;S.history.push({h:'you',t:q.text});let segs=q.resp();
+ if(q.hint){S.perf-=.4;recalcLevel()}
+ else if(n>0)segs=[{h:'clara',t:n>=2?`That's ${n+1} times you've asked me that. I remember every one.`:"You asked me that already. I haven't forgotten — I never forget anything."}].concat(segs);
+ let newClaim=false;if(q.claim&&!S.claims.includes(q.claim)){S.claims.push(q.claim);newClaim=true}
+ diaryWrite(segs,()=>{q.after&&q.after(S);if(newClaim){const p=$('#dpanel');const nn=document.createElement('div');nn.className='note';nn.textContent='✎ A claim has been noted in the margin. You can check it against what you find.';p.prepend(nn)}save()})}
+function confront(){const c=D.sc,e=D.se;if(!c||!e||D.writing)return;D.sc=D.se=null;
+ if(CLAIMS[c].by===e){S.disproven.push(c);S.perf+=1.1;S.comp=Math.min(100,S.comp+8);S.lastProgress=S.time;recalcLevel();AU.reveal();shake(6);diaryWrite(CLAIMS[c].react,()=>{save();checkName()})}
+ else{S.perf-=.8;S.comp-=8;recalcLevel();AU.sting(.22);diaryWrite([{h:'entity',t:pick(WRONG)}],save)}}
+function checkName(){if(S.flags.notebook&&S.disproven.length===5&&!S.flags.nameKnown){S.flags.nameKnown=true;S.evidence.push('spine');save();
+ const show=()=>{AU.reveal();shake(10);openDoc(EVIDENCE.spine,true)};if(mode==='diary'){diaryWrite([{h:'entity',t:'STOP. Stop looking at my spine.'}],show)}else{whisper({h:'entity',t:'STOP. Stop looking at my spine.'});setTimeout(show,1500)}}}
+
+/* =====================================================================
+   11. PUZZLES
+   ===================================================================== */
+let PZ=null;
+function openPuzzle(kind){setMode('puzzle');const el=$('#puzzle');el.classList.remove('hidden');el.innerHTML='';PZ={kind};const box=document.createElement('div');box.className='pz';el.appendChild(box);
+ if(kind==='keypad'){let code='';box.innerHTML='<h3>THE NURSERY LOCK</h3><div class="sub">Four brass wheels. A child scratched a heart beside them.</div><div class="lcd" id="lcd">····</div><div class="keys" id="kp"></div><div class="esc">ESC — STEP BACK</div>';
+  const kp=box.querySelector('#kp'),lcd=box.querySelector('#lcd');const upd=()=>lcd.textContent=(code+'····').slice(0,4);
+  ['1','2','3','4','5','6','7','8','9','⌫','0','↵'].forEach(k=>{const b=document.createElement('button');b.className='btn';b.textContent=k;b.onclick=()=>{AU.tone(900,{type:'square',d:.03,v:.04});
+   if(k==='⌫')code=code.slice(0,-1);else if(k==='↵'){if(code==='0912'){S.doors.d_nursery=true;AU.unlock();AU.door();success();closePuzzle();say(['The lock gives with a soft click, like a tongue against teeth.'])}
+    else{AU.buzz();lcd.classList.remove('bad');void lcd.offsetWidth;lcd.classList.add('bad');fail();if(code==='2109'){closePuzzle();whisper({h:'clara',t:'Oh dear. Did I say two-one-zero-nine? Silly me. Silly, silly me.'})}code=''}}else if(code.length<4)code+=k;upd()};kp.appendChild(b)})}
+ if(kind==='books'){const order=['ox','gr','bl','ye'];let prog=[];const B={ox:['#6e1a1a','E.A. · ON ARCHITECTURE'],gr:['#1f4a2a','E.A. · HOUSEHOLD ACCOUNTS'],bl:['#23305a','C.A. · MY FIRST PRIMER'],ye:['#a0882a','A.A. · PICTURE BOOK']};
+  box.innerHTML='<h3>THE STRANGE BOOKCASE</h3><div class="sub">Four spines are clean, as if they are handled often. Pull them in the right order.</div><div class="dots" id="dots"></div><div class="spines" id="sp"></div><div class="esc">ESC — STEP BACK</div>';
+  const sp=box.querySelector('#sp'),dots=box.querySelector('#dots');const dr=()=>dots.innerHTML=order.map((_,i)=>`<i class="${i<prog.length?'on':''}"></i>`).join('');dr();
+  ['bl','ox','ye','gr'].forEach((k,i)=>{const b=document.createElement('button');b.className='spinebk';b.style.background=`linear-gradient(90deg,${B[k][0]},${shade(B[k][0],25)} 40%,${B[k][0]})`;b.style.height=(150+i*9)+'px';b.textContent=B[k][1];
+   b.onclick=()=>{AU.noise({ft:'lowpass',f:500,d:.15,v:.2});if(order[prog.length]===k){prog.push(k);b.classList.add('pulled');dr();if(prog.length===4){S.doors.d_passage=true;AU.door();success();closePuzzle();say(['Somewhere inside the wall, a counterweight drops.','The bookcase swings inward on silent hinges. Cold air breathes out of the dark behind it.'])}}
+    else{prog=[];AU.noise({ft:'lowpass',f:150,d:.4,v:.4});fail();sp.querySelectorAll('.spinebk').forEach(x=>x.classList.remove('pulled'));dr()}};sp.appendChild(b)})}
+ if(kind==='music'){const seq=['moon','star','bird','bell'];let prog=[];const K={moon:['☾',392],star:['✦',523.25],bird:['❦',659.25],bell:['♫',784],heart:['♥',440]};
+  box.innerHTML='<h3>THE MUSIC BOX</h3><div class="sub">Five ivory keys, each carved with a picture. A tiny dancer waits under the glass.</div><div class="dots" id="dots"></div><div class="mbox" id="mb"></div><div class="esc">ESC — STEP BACK</div>';
+  const mb=box.querySelector('#mb'),dots=box.querySelector('#dots');const dr=()=>dots.innerHTML=seq.map((_,i)=>`<i class="${i<prog.length?'on':''}"></i>`).join('');dr();
+  ['heart','bird','moon','bell','star'].forEach(k=>{const b=document.createElement('button');b.className='mkey';b.innerHTML=K[k][0]+'<small>'+k.toUpperCase()+'</small>';
+   b.onclick=()=>{AU.note(K[k][1]);if(seq[prog.length]===k){prog.push(k);dr();if(prog.length===4){S.flags.masterKey=true;success();setTimeout(()=>{seq.forEach((s,i)=>setTimeout(()=>AU.note(K[s][1]),i*380));closePuzzle();
+     say(['The lid springs open and the lullaby plays through, all by itself.','Under the turning dancer lies a small brass key, engraved:  E. & E. A.'],()=>{if(S.chapter===3)startChapter(4)})},350)}}
+    else{prog=[];fail();AU.tone(110,{type:'sawtooth',d:.5,v:.12,to:90});dr();if(k==='heart'&&S.level===2)whisper({h:'entity',t:'Not the heart. Not yet.'})}};mb.appendChild(b)})}
+ if(kind==='clock'){let hh=12,mm=0;box.innerHTML='<h3>THE GRANDFATHER CLOCK</h3><div class="sub">The hands move freely. A brass plate below the face: “WHEN IT STOPPED.”</div><svg id="cf" width="190" height="190" viewBox="-100 -100 200 200" style="display:block;margin:4px auto 10px"></svg><div class="row"><button class="btn" data-a="h-">◂ hour</button><button class="btn" data-a="h+">hour ▸</button><button class="btn" data-a="m-">◂ min</button><button class="btn" data-a="m+">min ▸</button></div><div class="row" style="margin-top:12px"><button class="btn" data-a="set" style="padding:10px 30px">Let it strike</button></div><div class="esc">ESC — STEP BACK</div>';
+  const cf=box.querySelector('#cf');const draw=()=>{const ha=((hh%12)+mm/60)*30,ma=mm*6;let s='<circle r="92" fill="#e8dcc0" stroke="#6b5533" stroke-width="6"/><circle r="84" fill="none" stroke="#b8a37a" stroke-width="1"/>';
+   for(let i=1;i<=12;i++){const a=(i*30-90)*Math.PI/180;s+=`<text x="${Math.cos(a)*70}" y="${Math.sin(a)*70+6}" text-anchor="middle" font-family="Cinzel,serif" font-size="15" fill="#2a1d14">${['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'][i%12]}</text>`}
+   s+=`<line x1="0" y1="0" x2="0" y2="-44" stroke="#1a120c" stroke-width="5" stroke-linecap="round" transform="rotate(${ha})"/><line x1="0" y1="0" x2="0" y2="-66" stroke="#1a120c" stroke-width="3" stroke-linecap="round" transform="rotate(${ma})"/><circle r="5" fill="#b8925a"/>`;cf.innerHTML=s};draw();
+  box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;AU.tone(2000,{type:'square',d:.015,v:.04});if(a==='h-')hh=hh===1?12:hh-1;if(a==='h+')hh=hh===12?1:hh+1;if(a==='m-')mm=(mm+55)%60;if(a==='m+')mm=(mm+5)%60;draw();
+   if(a==='set'){if(hh===11&&mm===40){S.doors.d_cellar=true;success();closePuzzle();AU.slam();say(['The clock begins to tick for the first time in thirty-five years.','Somewhere beneath your feet, a bolt slides back. The cellar door is open.'])}
+    else if(hh===3&&mm===0){closePuzzle();fail();S.comp-=10;[0,1.2,2.4].forEach(t=>AU.tone(196,{d:1.1,v:.25,t}));say(['The clock strikes three.','On the stairs below, something laughs in a voice that is almost a girl\'s.'],()=>jumpscare())}
+    else{fail();AU.buzz();closePuzzle();say(['The hands shudder and creep back to where they were. Nothing happens.'])}}})}
+ if(kind==='final'){const f=S.flags,dc=S.disproven.length;box.classList.add('final');box.style.minWidth='560px';
+  box.innerHTML=`<h3>THE FINAL ENTRY</h3><div class="sub">The diary lies open on the desk at its last page. The pen is wet. The candle leans toward it.</div>
+   <button class="opt" data-e="entry">Write your own name.<small>“Please. I'll remember you forever. You'll never be alone again.”</small></button>
+   <button class="opt" data-e="ashes">Burn the diary in the candle flame.<small>The letter said not to believe it. It said nothing about burning it.</small></button>
+   <button class="opt" data-e="clara" ${f.notebook&&dc>=3?'':'disabled'}>${f.notebook&&dc>=3?'Write: Clara Ashbourne.':'Write a name that belongs here.'}<small>${f.notebook&&dc>=3?'Give the girl back her own name.':'Its hold is still too strong. Expose more of its lies. ('+dc+' / 3)'}</small></button>
+   <button class="opt" data-e="vellum" ${f.nameKnown?'':'disabled'}>${f.nameKnown?'Write its true name: VELLUM.':'Write its true name.'}<small>${f.nameKnown?'Bind it with the one thing it never shared.':'You don\'t know it. Clara said: break all of its lies, then look under the spine. ('+dc+' / 5)'}</small></button>
+   <div class="esc">ESC — NOT YET</div>`;
+  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(b.disabled)return;closePuzzle();ending(b.dataset.e)})}}
+function closePuzzle(){$('#puzzle').classList.add('hidden');$('#puzzle').innerHTML='';PZ=null;if(mode==='puzzle')setMode('play')}
+
+/* =====================================================================
+   12. ENDINGS, TITLE, MENUS
+   ===================================================================== */
+function ending(key){const E=ENDINGS[key];setMode('ending');save();const found=store.get(END_KEY)||[];if(!found.includes(key)){found.push(key);store.set(END_KEY,found)}
+ $('#fade').style.opacity=1;key==='vellum'||key==='clara'?AU.reveal():AU.sting(.35);
+ setTimeout(()=>{hideHUD();const el=$('#ending');el.innerHTML=`<div class="en">ENDING ${E.n} OF IV</div><h2>${E.title}</h2>`+E.p.map((p,i)=>`<p style="animation-delay:${.6+i*1.6}s">${esc(p)}</p>`).join('')+
+  `<div class="stats" style="animation-delay:${1+E.p.length*1.6}s">Time in the house · ${Math.floor(S.time/60)} min ${Math.floor(S.time%60)} s<br>Lies exposed · ${S.disproven.length} / 5 &nbsp;·&nbsp; Evidence · ${S.evidence.length} &nbsp;·&nbsp; The house was ${LEVELS[S.level]}<br>Endings discovered · ${found.length} / 4</div>
+  <div class="menu" style="margin-top:20px;opacity:0;animation:rise 1.5s ${1.5+E.p.length*1.6}s forwards"><button id="bAgain">Return to the attic</button><button id="bTitle">Leave the house</button></div>`;
+  el.classList.remove('hidden');$('#fade').style.opacity=0;el.scrollTop=0;
+  $('#bAgain').onclick=()=>{el.classList.add('hidden');continueGame()};$('#bTitle').onclick=()=>{el.classList.add('hidden');toTitle()}},1600)}
+function showHUD(){['#hud','#comp','#keys'].forEach(s=>$(s).classList.remove('hidden'));$('#diaryBtn').classList.toggle('hidden',!S.flags.hasDiary)}
+function hideHUD(){['#hud','#comp','#keys','#diaryBtn','#prompt','#textbox'].forEach(s=>$(s).classList.add('hidden'))}
+function objective(){const f=S.flags,d=S.doors;switch(S.chapter){
+ case 1:if(!f.studyKey)return'Find a way into the locked study.';if(!d.d_study)return'Unlock the study door, in the hallway.';if(!f.hasDiary)return'Search the study.';return'Open the diary.   [Q]';
+ case 2:if(!f.readNote)return'The library door is open. Search the library.';if(!d.d_passage)return'Find the way past the strange bookcase.';return"Search Clara's room.";
+ case 3:if(!d.d_nursery)return'Get into the nursery across the hallway.';return'Find what the nursery is hiding.';
+ case 4:if(!d.d_master)return'Unlock the master bedroom with the brass key.';if(!d.d_cellar)return'Find a way down to the cellar.';return'Search the cellar.';
+ case 5:if(!f.notebook)return'Search the attic.';return f.nameKnown?'You know its name. Go to the writing desk.':'Decide what goes on the final page — or keep confronting its lies.'}}
+let hudCache='';function updateHUD(){const s=`${S.chapter}|${objective()}|${S.disproven.length}|${S.claims.length}`;if(s!==hudCache){hudCache=s;$('#hudCh').textContent=`Chapter ${ROMAN[S.chapter]} · ${CHAPTERS[S.chapter].t}`;$('#hudObj').textContent=objective();$('#hudLies').textContent=S.chapter>=2?`LIES EXPOSED ${S.disproven.length} / 5`:''}
+ $('#compFill').style.width=clamp(S.comp,0,100)+'%'}
+function refreshTitle(){$('#bCont').classList.toggle('hidden',!hasSave());const f=store.get(END_KEY)||[];$('#endsFound').textContent=f.length?`ENDINGS DISCOVERED · ${f.length} / 4 · `+f.map(k=>ENDINGS[k].title.toUpperCase()).join(' · '):''}
+function toTitle(){save();hideHUD();S=null;setMode('title');$('#title').classList.remove('hidden');refreshTitle()}
+function openPanel(html,m){$('#panelBox').innerHTML=html;$('#panel').classList.remove('hidden');if(m)setMode(m)}
+function closePanel(){$('#panel').classList.add('hidden');if(mode==='pause')setMode('play')}
+function settingsHTML(){return`<label>Volume <input type="range" id="sVol" min="0" max="1" step="0.05" value="${SET.vol}"></label><label>Reduce jumpscares (flash instead of face) <input type="checkbox" id="sRed" ${SET.reduceScares?'checked':''}></label><label>Ink writing speed <input type="range" id="sSpd" min="0.5" max="3" step="0.25" value="${SET.textSpeed}"></label>`}
+function bindSettings(){$('#sVol').oninput=e=>{SET.vol=+e.target.value;AU.setVol(SET.vol);store.set(SET_KEY,SET)};$('#sRed').onchange=e=>{SET.reduceScares=e.target.checked;store.set(SET_KEY,SET)};$('#sSpd').oninput=e=>{SET.textSpeed=+e.target.value;store.set(SET_KEY,SET)}}
+function openPause(){openPanel(`<h2>PAUSED</h2><p style="text-align:center">The house watches how you play and adjusts itself.<br>Right now it is <span class="lvl">${LEVELS[S.level]}</span>.</p>${settingsHTML()}<div class="menu center"><button id="pRes">Resume</button><button id="pQuit">Save and leave the house</button></div>`,'pause');bindSettings();
+ $('#pRes').onclick=closePanel;$('#pQuit').onclick=()=>{$('#panel').classList.add('hidden');toTitle()}}
+$('#bSet').onclick=()=>{AU.init();openPanel(`<h2>SETTINGS</h2>${settingsHTML()}<div class="menu center"><button id="pBack">Back</button></div>`);bindSettings();$('#pBack').onclick=()=>$('#panel').classList.add('hidden')};
+$('#bHow').onclick=()=>{openPanel(`<h2>HOW TO PLAY</h2><p>You are investigating two things at once: the abandoned Ashbourne house, and the diary that claims to be Clara Ashbourne.</p><ul>
+ <li><kbd>WASD</kbd> or arrows to walk, <kbd>Shift</kbd> to hurry (louder). Your torch follows the <b>mouse</b>.</li><li><kbd>E</kbd>, <kbd>Space</kbd> or click to examine things and doors.</li><li><kbd>Q</kbd> or <kbd>Tab</kbd> opens the diary. Ask it questions. It remembers everything you ask.</li>
+ <li>When the diary states something checkable, it is noted under <b>Its claims</b>. Pair a claim with the <b>evidence</b> that disproves it, then <b>Confront</b> it.</li><li>Watch its handwriting. Clara does not write like that.</li><li>Your <b>composure</b> falls when frightened or wrong. At zero you black out — you won't die, but you lose your place.</li>
+ <li>The house adapts: struggle and it grows gentler and more honest; breeze through and it grows darker, and the diary's hints begin to lie.</li><li>Five chapters, four endings. What you write on the final page depends on what you've uncovered.</li></ul><div class="menu center"><button id="pBack">Back</button></div>`);$('#pBack').onclick=()=>$('#panel').classList.add('hidden')};
+$('#bNew').onclick=()=>{AU.init();$('#title').classList.add('hidden');
+ openPanel(`<div style="text-align:center"><div class="paper" style="width:auto;transform:rotate(-1deg);cursor:default;margin-bottom:6px"><div class="body" style="font-family:'Special Elite',monospace;font-size:16px;text-align:left">To whoever still remembers the Ashbourne house —\n\nSomething important has been left inside.\n\nFind the diary. Do not believe everything it tells you.\n\n                                    — a friend</div></div>
+ <p style="margin:22px 0 0;font-style:italic">The guest book in the hall is open. Sign it before you go in.</p><input class="nameIn" id="nameIn" maxlength="18" placeholder="your name" autocomplete="off"><div class="menu"><button id="bSign">Enter the house</button></div></div>`);
+ setTimeout(()=>$('#nameIn').focus(),50);$('#bSign').onclick=()=>{const nm=($('#nameIn').value||'').trim().slice(0,18)||'Stranger';$('#panel').classList.add('hidden');store.del(SAVE_KEY);S=newState(nm);P.x=S.px;P.y=S.py;P.ang=-Math.PI/2;curRoom=null;clockWarned=false;nextAmb=40;showHUD();hudCache='';
+  card(1,()=>say(['The front door shuts behind you on its own. The lock turns.','The house smells of dust and candle smoke — and, faintly, of ink.','Somewhere upstairs, a single page turns.']))}};
+function continueGame(){const s=store.get(SAVE_KEY);if(!s)return toTitle();S=Object.assign(newState(s.name),s);P.x=S.px;P.y=S.py;curRoom=null;clockWarned=!!S.doors.d_cellar;nextAmb=40;hudCache='';$('#title').classList.add('hidden');showHUD();setMode('play');
+ say([`Welcome back, ${S.name}. The house kept your place.`])}
+$('#bCont').onclick=()=>{AU.init();continueGame()};
+
+/* =====================================================================
+   13. MAIN LOOP
+   ===================================================================== */
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(mode==='title')titleT+=dt;
+ $('#keys').style.opacity=mode==='play'?1:0;
+ if(S){if(mode==='play')updatePlay(dt);if(mode!=='title'&&mode!=='ending')updateHUD();
+  if(S.comp<35&&mode!=='title'&&mode!=='ending'){heartT-=dt;if(heartT<=0){heartT=.55+S.comp/60;AU.heart()}}}
+ if(mode==='text'&&TB.cur){TB.shown+=dt*55*SET.textSpeed;$('#tbtext').textContent=TB.cur.t.slice(0,Math.floor(TB.shown))}
+ if(mode==='diary')updateWriting(dt);
+ const tx=mode==='title'?21.8*T-W/2:P.x-W/2,ty=mode==='title'?26*T-H/2:P.y-H/2;cam.x+=(clamp(tx,0,MW*T-W)-cam.x)*Math.min(1,dt*6);cam.y+=(clamp(ty,0,MH*T-H)-cam.y)*Math.min(1,dt*6);
+ shakeA=Math.max(0,shakeA-dt*30);if(flickT>0)flickT-=dt;if(JS){JS.t+=dt;if(JS.t>JS.dur)JS=null}
+ if(shadow){shadow.t+=dt;shadow.x+=shadow.vx*dt;shadow.y+=shadow.vy*dt;if(shadow.t>shadow.dur)shadow=null}
+ const ox=mode==='title'?21.8*T:P.x,oy=mode==='title'?26*T:P.y;DUST.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=dt*.5;if(Math.abs(p.x-ox)>300||Math.abs(p.y-oy)>300){p.x=ox+rand(-280,280);p.y=oy+rand(-280,280);p.vx=rand(-6,6);p.vy=rand(-4,4)}});
+ render(dt);requestAnimationFrame(frame)}
+fit();buildStatic();cam.x=21.8*T-W/2;cam.y=26*T-H/2;refreshTitle();requestAnimationFrame(frame);
+window.__ID={get S(){return S},P,USE,openPuzzle,startChapter,ask:id=>ask(QUESTIONS.find(q=>q.id===id)),confront:(c,e)=>{D.sc=c;D.se=e;confront()},finishWriting,closeDiary,closeDoc,advanceText,ending,get mode(){return mode},objective};
+}
+</script>
+</body>
+</html>
